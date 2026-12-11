@@ -3,8 +3,9 @@
    QR payloads, account names or typed form values. */
 (function () {
   const cfg = window.PADALA_CONFIG || {};
-  const queue = [];
-  let ph = null;
+  let phEnabled = false;
+  // Always read window.posthog at call time: the loader swaps its stub for the real client.
+  const ph = () => (phEnabled ? window.posthog : null);
 
   // ---- PostHog ----
   if (cfg.posthogKey) {
@@ -18,7 +19,7 @@
       mask_all_text: true,
       mask_all_element_attributes: true
     });
-    ph = window.posthog;
+    phEnabled = true;
   }
 
   // ---- Sentry (Loader Script) ----
@@ -41,14 +42,14 @@
   // ---- Public API used by the pages ----
   window.T = {
     track(event, props) {
-      try { if (ph) ph.capture(event, props || {}); } catch (e) {}
+      try { const p = ph(); if (p) p.capture(event, props || {}); } catch (e) {}
     },
     identify(userId, props) {
-      try { if (ph) ph.identify(userId, props || {}); } catch (e) {}
+      try { const p = ph(); if (p) p.identify(userId, props || {}); } catch (e) {}
       try { if (window.Sentry && window.Sentry.setUser) window.Sentry.setUser({ id: userId }); } catch (e) {}
     },
     reset() {
-      try { if (ph) ph.reset(); } catch (e) {}
+      try { const p = ph(); if (p) p.reset(); } catch (e) {}
       try { if (window.Sentry && window.Sentry.setUser) window.Sentry.setUser(null); } catch (e) {}
     },
     error(err, context) {
