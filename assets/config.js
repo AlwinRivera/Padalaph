@@ -2,5 +2,10 @@
 // every table and the storage bucket are protected by row-level security.
 window.PADALA_CONFIG = {
   url: 'https://hgjesupnhbwdqqbmqdoe.supabase.co',
-  key: 'sb_publishable_lL71cC9BT0YtxpEWC55lpA_MeicB_fi'
+  key: 'sb_publishable_lL71cC9BT0YtxpEWC55lpA_MeicB_fi',
+  // Sentry project padalaph/padalaph-web (public DSN key; safe in the browser)
+  sentryLoaderUrl: 'https://js.sentry-cdn.com/7c5c935255f97c7b9ab3b1671302a61b.min.js',
+  // PostHog project API key (public; write-only for events)
+  posthogKey: '',
+  posthogHost: 'https://us.i.posthog.com'
 };
