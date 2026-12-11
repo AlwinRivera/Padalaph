@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — PadalaPH</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/style.css" />
+<style>
+  body { background: var(--surface); }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  .narrow { max-width: 420px; margin: 2rem auto; }
+  .tabs { display: flex; background: var(--surface); border-radius: var(--radius); padding: 4px; margin-bottom: 1.25rem; }
+  .tabs button { flex: 1; border: none; background: none; padding: 8px; border-radius: 9px; font-weight: 600; color: var(--ink-3); cursor: pointer; }
+  .tabs button.active { background: var(--white); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .linkish { background: none; border: none; color: var(--blue); cursor: pointer; font-size: 14px; padding: 0; }
+
+  .pagebar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .pagebar .url { flex: 1; min-width: 200px; font-weight: 600; word-break: break-all; }
+  .pagebar .url a { color: var(--ink); text-decoration: none; }
+  .pagebar .url small { display: block; font-weight: 400; color: var(--ink-3); font-size: 13px; }
+  .pagebar .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .avatar-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .avatar-row .avatar { width: 64px; height: 64px; font-size: 26px; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1rem; }
+  .item { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; background: var(--white); }
+  .item .thumb { width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--line); object-fit: contain; background: #fff; flex-shrink: 0; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .s { font-size: 13px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .acts { display: flex; gap: 4px; flex-shrink: 0; }
+  .empty-list { font-size: 14px; color: var(--ink-3); padding: .5rem 0 1rem; }
+
+  .addbox { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 1rem; }
+  .addbox h3 { font-size: 15px; margin-bottom: .75rem; }
+  .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px dashed #c9c9c9; border-radius: var(--radius); padding: 1.25rem; text-align: center; cursor: pointer; background: var(--surface); color: var(--ink-2); font-size: 14px; margin-bottom: 14px; }
+  .drop:hover, .drop.over { border-color: var(--blue); background: var(--blue-lt); }
+  .drop img { max-height: 200px; border-radius: 8px; }
+  .detect { font-size: 13px; margin: -6px 0 14px; }
+  .detect.ok { color: var(--green); } .detect.warn { color: #92400E; }
+  .form-actions { display: flex; gap: 8px; }
+  .privacy { font-size: 12px; color: var(--ink-3); margin-top: 10px; }
+</style>
+</head>
+<body>
+<nav class="top">
+  <a href="/" class="logo">Padala<span>PH</span></a>
+  <div class="nav-right"><button class="btn ghost sm" id="signOutBtn" hidden>Mag-sign out</button></div>
+</nav>
+
+<main id="view"><div class="spinner"></div></main>
+
+<script src="/assets/vendor/supabase.js"></script>
+<script src="/assets/vendor/qrcode.js"></script>
+<script src="/assets/vendor/jsQR.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/common.js"></script>
+<script>
+(function () {
+  const { sb, esc, publicUrl, initials, PROVIDERS, toast } = P;
+  const view = document.getElementById('view');
+  const signOutBtn = document.getElementById('signOutBtn');
+  const qs = new URLSearchParams(location.search);
+  const claimHint = (qs.get('claim') || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30);
+
+  let user = null, profile = null, links = [], qrs = [];
+  let recovering = false;
+
+  const friendly = (err) => {
+    const m = (err && (err.message || err.error_description)) || String(err || '');
+    if (/duplicate key|profiles_username_key|already exists/i.test(m)) return 'May gumagamit na ng username na iyan.';
+    if (/reserved/i.test(m)) return 'Hindi puwede ang username na iyan. Pumili ng iba.';
+    if (/Invalid login credentials/i.test(m)) return 'Mali ang email o password.';
+    if (/Email not confirmed/i.test(m)) return 'I-confirm muna ang email mo (tingnan ang inbox).';
+    if (/User already registered/i.test(m)) return 'May account na ang email na ito. Mag-sign in na lang.';
+    if (/Password should be/i.test(m)) return 'Masyadong maikli ang password (6+ characters).';
+    if (/rate limit/i.test(m)) return 'Masyadong maraming subok. Maghintay ng ilang minuto.';
+    if (/check constraint|violates check/i.test(m)) return 'May mali sa inilagay mo. Tingnan ulit ang mga field.';
+    return m || 'May nangyaring mali. Subukan ulit.';
+  };
+  const msg = (el, text, kind = 'err') => { el.className = 'msg ' + kind; el.textContent = text; el.hidden = !text; };
+
+  // ---------------- Auth screen ----------------
+  function renderAuth(mode = 'signup') {
+    signOutBtn.hidden = true;
+    view.innerHTML = `
+      <div class="wrap"><div class="card narrow">
+        <h2>${mode === 'signup' ? 'Gumawa ng page mo' : mode === 'reset' ? 'I-reset ang password' : 'Mag-sign in'}</h2>
+        <p class="sub">${mode === 'reset' ? 'Magpapadala kami ng link sa email mo.' : 'Isang link para sa lahat ng QR at links mo. Libre.'}</p>
+        ${mode !== 'reset' ? `<div class="tabs"><button data-mode="signup" class="${mode === 'signup' ? 'active' : ''}">Sign up</button><button data-mode="signin" class="${mode === 'signin' ? 'active' : ''}">Sign in</button></div>` : ''}
+        <div class="msg" id="authMsg" hidden></div>
+        <form id="authForm">
+          <div class="field"><label for="email">Email</label><input id="email" type="email" required autocomplete="email"></div>
+          ${mode !== 'reset' ? `<div class="field"><label for="pw">Password</label><input id="pw" type="password" required minlength="6" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></div>` : ''}
+          <button class="btn block" type="submit">${mode === 'signup' ? 'Gumawa ng account' : mode === 'reset' ? 'Ipadala ang link' : 'Mag-sign in'}</button>
+        </form>
+        <p style="margin-top:12px;text-align:center">
+          ${mode === 'signin' ? '<button class="linkish" data-mode="reset">Nakalimutan ang password?</button>' : ''}
+          ${mode === 'reset' ? '<button class="linkish" data-mode="signin">Bumalik sa sign in</button>' : ''}
+        </p>
+      </div></div>`;
+    view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderAuth(b.dataset.mode));
+    const m = document.getElementById('authMsg');
+    document.getElementById('authForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type=submit]');
+      btn.disabled = true; msg(m, '');
+      const email = document.getElementById('email').value.trim();
+      const pw = document.getElementById('pw')?.value;
+      const redirect = location.origin + '/app' + (claimHint ? '?claim=' + claimHint : '');
+      try {
+        if (mode === 'signup') {
+          const { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: redirect } });
+          if (error) throw error;
+          if (!data.session) msg(m, 'Halos tapos na! May confirmation link kaming pinadala sa ' + email + '. I-click iyon para ituloy.', 'ok');
+        } else if (mode === 'signin') {
+          const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+          if (error) throw error;
+        } else {
+          const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app' });
+          if (error) throw error;
+          msg(m, 'Pinadala na ang reset link sa ' + email + '.', 'ok');
+        }
+      } catch (err) { msg(m, friendly(err)); }
+      btn.disabled = false;
+    };
+  }
+
+  function renderNewPassword() {
+    view.innerHTML = `<div class="wrap"><div class="card narrow">
+      <h2>Bagong password</h2><p class="sub">Ilagay ang bago mong password.</p>
+      <div class="msg" id="npMsg" hidden></div>
+      <form id="npForm"><div class="field"><label for="np">Password</label><input id="np" type="password" minlength="6" required autocomplete="new-password"></div>
+      <button class="btn block">I-save</button></form></div></div>`;
+    document.getElementById('npForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const { error } = await sb.auth.updateUser({ password: document.getElementById('np').value });
+      if (error) return msg(document.getElementById('npMsg'), friendly(error));
+      recovering = false; toast('Na-update ang password'); boot();
+    };
+  }
+
+  // ---------------- Claim username ----------------
+  function renderClaim() {
+    signOutBtn.hidden = false;
+    view.innerHTML = `<div class="wrap"><div class="card narrow">
+      <h2>Pumili ng link mo</h2>
+      <p class="sub">Ito ang ibibigay mo sa pamilya at kaibigan.</p>
+      <div class="msg" id="clMsg" hidden></div>
+      <form id="clForm">
+        <div class="field"><label for="un">Username</label>
+          <div class="prefix-input"><span>padalaph.net/</span><input id="un" required pattern="[a-z0-9_]{3,30}" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(claimHint)}"></div>
+          <div class="hint">3–30 letters, numbers o underscore. Puwedeng palitan mamaya.</div></div>
+        <div class="field"><label for="dn">Pangalan (optional)</label><input id="dn" maxlength="60" placeholder="Hal. Juan Dela Cruz"></div>
+        <button class="btn block">Gawin ang page ko</button>
+      </form></div></div>`;
+    const un = document.getElementById('un');
+    un.oninput = () => { un.value = un.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); };
+    document.getElementById('clForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button'); btn.disabled = true;
+      const { data, error } = await sb.from('profiles').insert({ id: user.id, username: un.value, display_name: document.getElementById('dn').value.trim() || null }).select().single();
+      btn.disabled = false;
+      if (error) return msg(document.getElementById('clMsg'), friendly(error));
+      profile = data; history.replaceState(null, '', '/app'); renderEditor();
+    };
+  }
+
+  // ---------------- Editor ----------------
+  async function loadContent() {
+    const [l, q] = await Promise.all([
+      sb.from('links').select('*').eq('user_id', user.id).order('position').order('created_at'),
+      sb.from('qr_codes').select('*').eq('user_id', user.id).order('position').order('created_at')
+    ]);
+    links = l.data || []; qrs = q.data || [];
+  }
+
+  async function renderEditor() {
+    signOutBtn.hidden = false;
+    await loadContent();
+    const provOptions = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
+    view.innerHTML = `<div class="wrap">
+      <section class="card pagebar">
+        <div class="url"><small>Ang page mo</small><a id="pageLink" target="_blank" rel="noopener"></a></div>
+        <div class="btns">
+          <button class="btn ghost sm" id="copyBtn">Kopyahin</button>
+          <button class="btn ghost sm" id="qrBtn">QR ng page</button>
+          <a class="btn sm" id="viewBtn" target="_blank" rel="noopener">Tingnan</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Payment QRs</h2>
+        <p class="sub">GCash, Maya, bank QR Ph, at iba pa. Puwedeng i-scan o i-save ng pamilya mo.</p>
+        <div class="list" id="qrList"></div>
+        <div class="addbox">
+          <h3 id="qrFormTitle">Magdagdag ng QR</h3>
+          <div class="msg" id="qrMsg" hidden></div>
+          <form id="qrForm">
+            <label class="drop" id="drop">
+              <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp,image/*" hidden>
+              <span id="dropText">📷 Pumili ng QR image o screenshot</span>
+            </label>
+            <div class="detect" id="detect" hidden></div>
+            <div class="row">
+              <div class="field"><label for="qrProv">Provider</label><select id="qrProv">${provOptions}</select></div>
+              <div class="field"><label for="qrLabel">Label</label><input id="qrLabel" maxlength="60" required placeholder="Hal. GCash ko"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label for="qrName">Account name (optional)</label><input id="qrName" maxlength="80" placeholder="Hal. JU*N D."></div>
+              <div class="field"><label for="qrHint">Detalye (optional)</label><input id="qrHint" maxlength="40" placeholder="Hal. 0917•••1234"></div>
+            </div>
+            <div class="form-actions"><button class="btn" id="qrSave" type="submit">Idagdag</button><button class="btn ghost" id="qrCancel" type="button" hidden>Kanselahin</button></div>
+            <p class="privacy">Paalala: makikita ng kahit sino ang QR na ilalagay mo dito. Huwag ilagay ang buong account number o anumang hindi mo gustong ipakita.</p>
+          </form>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Links</h2>
+        <p class="sub">Facebook, TikTok, shop, o kahit anong link.</p>
+        <div class="list" id="linkList"></div>
+        <div class="addbox">
+          <h3 id="linkFormTitle">Magdagdag ng link</h3>
+          <div class="msg" id="linkMsg" hidden></div>
+          <form id="linkForm">
+            <div class="row">
+              <div class="field"><label for="lTitle">Title</label><input id="lTitle" maxlength="80" required placeholder="Hal. Facebook"></div>
+              <div class="field"><label for="lUrl">URL</label><input id="lUrl" required inputmode="url" autocapitalize="none" placeholder="facebook.com/ikaw"></div>
+            </div>
+            <div class="form-actions"><button class="btn" id="lSave" type="submit">Idagdag</button><button class="btn ghost" id="lCancel" type="button" hidden>Kanselahin</button></div>
+          </form>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Profile</h2>
+        <p class="sub">Ang makikita sa itaas ng page mo.</p>
+        <div class="msg" id="pMsg" hidden></div>
+        <div class="avatar-row">
+          <div class="avatar" id="avPrev"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <label class="btn ghost sm" style="cursor:pointer">Palitan ang photo<input type="file" id="avFile" accept="image/*" hidden></label>
+            <button class="btn ghost sm" id="avRemove" type="button">Alisin</button>
+          </div>
+        </div>
+        <form id="pForm">
+          <div class="field"><label for="pUser">Username</label>
+            <div class="prefix-input"><span>padalaph.net/</span><input id="pUser" required pattern="[a-z0-9_]{3,30}" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
+            <div class="hint">Kapag pinalitan, hindi na gagana ang lumang link.</div></div>
+          <div class="field"><label for="pName">Pangalan</label><input id="pName" maxlength="60"></div>
+          <div class="field"><label for="pBio">Bio</label><textarea id="pBio" maxlength="200" placeholder="Hal. Padala para kay Nanay 💙"></textarea></div>
+          <button class="btn" type="submit">I-save ang profile</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Account</h2>
+        <p class="sub" style="margin-bottom:.75rem">Naka-sign in bilang <strong>${esc(user.email)}</strong></p>
+        <button class="btn danger sm" id="delAcct">Burahin ang page ko</button>
+      </section>
+    </div>`;
+
+    paintHeader(); paintProfile(); paintQrs(); paintLinks();
+    wireQrForm(); wireLinkForm(); wireProfile();
+    document.getElementById('copyBtn').onclick = () => P.copyText(P.pageUrl(profile.username));
+    document.getElementById('qrBtn').onclick = () => P.showPageQrModal(profile.username, profile.display_name);
+    document.getElementById('delAcct').onclick = deletePage;
+  }
+
+  function paintHeader() {
+    const url = P.pageUrl(profile.username);
+    const a = document.getElementById('pageLink');
+    a.href = url; a.textContent = url.replace(/^https?:\/\//, '');
+    document.getElementById('viewBtn').href = url;
+  }
+  function paintProfile() {
+    document.getElementById('pUser').value = profile.username;
+    document.getElementById('pName').value = profile.display_name || '';
+    document.getElementById('pBio').value = profile.bio || '';
+    const av = document.getElementById('avPrev');
+    av.innerHTML = profile.avatar_path ? `<img src="${esc(publicUrl(profile.avatar_path))}" alt="">` : esc(initials(profile.display_name || profile.username));
+    document.getElementById('avRemove').hidden = !profile.avatar_path;
+  }
+
+  function itemActions(i, len, kind) {
+    return `<div class="acts">
+      <button class="icon-btn" title="Itaas" data-k="${kind}" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button class="icon-btn" title="Ibaba" data-k="${kind}" data-a="down" data-i="${i}" ${i === len - 1 ? 'disabled' : ''}>↓</button>
+      <button class="icon-btn" title="I-edit" data-k="${kind}" data-a="edit" data-i="${i}">✎</button>
+      <button class="icon-btn" title="Burahin" data-k="${kind}" data-a="del" data-i="${i}">🗑</button>
+    </div>`;
+  }
+
+  function paintQrs() {
+    const el = document.getElementById('qrList');
+    el.innerHTML = qrs.length ? qrs.map((q, i) => `<div class="item">
+        <img class="thumb" src="${esc(publicUrl(q.image_path))}" alt="">
+        <div class="info"><div class="t">${esc(q.label)}</div><div class="s">${esc((PROVIDERS[q.provider] || PROVIDERS.other).name)}${q.account_name ? ' · ' + esc(q.account_name) : ''}</div></div>
+        ${itemActions(i, qrs.length, 'qr')}</div>`).join('')
+      : '<div class="empty-list">Wala pang QR. Magdagdag sa ibaba.</div>';
+  }
+  function paintLinks() {
+    const el = document.getElementById('linkList');
+    el.innerHTML = links.length ? links.map((l, i) => `<div class="item">
+        <div class="info"><div class="t">${esc(l.title)}</div><div class="s">${esc(l.url)}</div></div>
+        ${itemActions(i, links.length, 'link')}</div>`).join('')
+      : '<div class="empty-list">Wala pang link.</div>';
+  }
+
+  // list actions (reorder / edit / delete)
+  view.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-a][data-k]');
+    if (!b) return;
+    const kind = b.dataset.k, a = b.dataset.a, i = +b.dataset.i;
+    const arr = kind === 'qr' ? qrs : links;
+    const table = kind === 'qr' ? 'qr_codes' : 'links';
+    if (a === 'up' || a === 'down') {
+      const j = a === 'up' ? i - 1 : i + 1;
+      if (j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      await saveOrder(table, arr);
+      kind === 'qr' ? paintQrs() : paintLinks();
+    } else if (a === 'del') {
+      const label = kind === 'qr' ? arr[i].label : arr[i].title;
+      if (!confirm(`Burahin ang “${label}”?`)) return;
+      const { error } = await sb.from(table).delete().eq('id', arr[i].id);
+      if (error) return toast(friendly(error));
+      if (kind === 'qr') await sb.storage.from(P.BUCKET).remove([arr[i].image_path]);
+      arr.splice(i, 1);
+      kind === 'qr' ? paintQrs() : paintLinks();
+      toast('Nabura na');
+    } else if (a === 'edit') {
+      kind === 'qr' ? startEditQr(arr[i]) : startEditLink(arr[i]);
+    }
+  });
+
+  async function saveOrder(table, arr) {
+    const updates = arr.map((row, idx) => row.position === idx ? null : (row.position = idx, sb.from(table).update({ position: idx }).eq('id', row.id))).filter(Boolean);
+    const res = await Promise.all(updates);
+    const err = res.find(r => r.error);
+    if (err) toast(friendly(err.error));
+  }
+
+  // ---------- QR form ----------
+  let qrEditing = null, pendingFile = null, pendingPayload = null;
+  function resetQrForm() {
+    qrEditing = null; pendingFile = null; pendingPayload = null;
+    document.getElementById('qrForm').reset();
+    document.getElementById('qrFormTitle').textContent = 'Magdagdag ng QR';
+    document.getElementById('qrSave').textContent = 'Idagdag';
+    document.getElementById('qrCancel').hidden = true;
+    document.getElementById('dropText').innerHTML = '📷 Pumili ng QR image o screenshot';
+    document.getElementById('drop').hidden = false;
+    document.getElementById('detect').hidden = true;
+    msg(document.getElementById('qrMsg'), '');
+  }
+  function startEditQr(q) {
+    resetQrForm();
+    qrEditing = q;
+    document.getElementById('qrFormTitle').textContent = 'I-edit ang QR';
+    document.getElementById('qrSave').textContent = 'I-save';
+    document.getElementById('qrCancel').hidden = false;
+    document.getElementById('dropText').innerHTML = `<img src="${esc(publicUrl(q.image_path))}" alt=""><span>Palitan ang image (optional)</span>`;
+    document.getElementById('qrProv').value = q.provider;
+    document.getElementById('qrLabel').value = q.label;
+    document.getElementById('qrName').value = q.account_name || '';
+    document.getElementById('qrHint').value = q.account_hint || '';
+    document.getElementById('qrForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function wireQrForm() {
+    const fileIn = document.getElementById('qrFile');
+    const drop = document.getElementById('drop');
+    const detect = document.getElementById('detect');
+    const handleFile = async (file) => {
+      if (!file || !file.type.startsWith('image/')) return;
+      msg(document.getElementById('qrMsg'), '');
+      document.getElementById('dropText').innerHTML = 'Binabasa ang image…';
+      try {
+        const prepared = await P.prepareImage(file, 1200, true);
+        pendingFile = prepared;
+        const previewUrl = URL.createObjectURL(prepared.blob);
+        document.getElementById('dropText').innerHTML = `<img src="${previewUrl}" alt=""><span>Palitan</span>`;
+        const payload = await P.decodeQrFromImage(prepared.img);
+        pendingPayload = payload;
+        detect.hidden = false;
+        if (payload) {
+          const g = P.guessFromPayload(payload);
+          detect.className = 'detect ok';
+          detect.textContent = g.isQrPh ? '✓ Nabasa ang QR Ph code' + (g.provider && g.provider !== 'bank' ? ` (mukhang ${PROVIDERS[g.provider].name})` : '') : '✓ May nakitang QR code';
+          if (g.provider) document.getElementById('qrProv').value = g.provider;
+          if (g.accountName && !document.getElementById('qrName').value) document.getElementById('qrName').value = g.accountName;
+          const lbl = document.getElementById('qrLabel');
+          if (!lbl.value && g.provider) lbl.value = PROVIDERS[g.provider].name;
+        } else {
+          detect.className = 'detect warn';
+          detect.textContent = '⚠ Hindi mabasa ang QR. Puwede pa ring i-upload, pero siguraduhing malinaw ito.';
+        }
+      } catch (err) {
+        pendingFile = null;
+        document.getElementById('dropText').innerHTML = '📷 Pumili ng QR image o screenshot';
+        msg(document.getElementById('qrMsg'), 'Hindi mabuksan ang image na iyan. Subukan ang PNG o JPG.');
+      }
+    };
+    fileIn.onchange = () => handleFile(fileIn.files[0]);
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); handleFile(e.dataTransfer.files[0]); });
+    document.getElementById('qrCancel').onclick = resetQrForm;
+
+    document.getElementById('qrForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const m = document.getElementById('qrMsg');
+      if (!qrEditing && !pendingFile) return msg(m, 'Pumili muna ng QR image.');
+      const btn = document.getElementById('qrSave'); btn.disabled = true;
+      const fields = {
+        provider: document.getElementById('qrProv').value,
+        label: document.getElementById('qrLabel').value.trim(),
+        account_name: document.getElementById('qrName').value.trim() || null,
+        account_hint: document.getElementById('qrHint').value.trim() || null
+      };
+      let uploadedPath = null;
+      try {
+        if (pendingFile) {
+          uploadedPath = `${user.id}/qr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${pendingFile.ext}`;
+          const { error: upErr } = await sb.storage.from(P.BUCKET).upload(uploadedPath, pendingFile.blob, { contentType: pendingFile.blob.type, cacheControl: '31536000', upsert: false });
+          if (upErr) throw upErr;
+          fields.image_path = uploadedPath;
+          fields.payload = pendingPayload ? pendingPayload.slice(0, 2000) : null;
+        }
+        if (qrEditing) {
+          const oldPath = qrEditing.image_path;
+          const { data, error } = await sb.from('qr_codes').update(fields).eq('id', qrEditing.id).select().single();
+          if (error) throw error;
+          if (uploadedPath && oldPath) sb.storage.from(P.BUCKET).remove([oldPath]);
+          qrs[qrs.findIndex(x => x.id === data.id)] = data;
+          toast('Na-save');
+        } else {
+          fields.user_id = user.id;
+          fields.position = qrs.length;
+          const { data, error } = await sb.from('qr_codes').insert(fields).select().single();
+          if (error) throw error;
+          qrs.push(data);
+          toast('Naidagdag ang QR');
+        }
+        uploadedPath = null;
+        paintQrs(); resetQrForm();
+      } catch (err) {
+        if (uploadedPath) sb.storage.from(P.BUCKET).remove([uploadedPath]);
+        msg(m, friendly(err));
+      }
+      btn.disabled = false;
+    };
+  }
+
+  // ---------- Link form ----------
+  let linkEditing = null;
+  function resetLinkForm() {
+    linkEditing = null;
+    document.getElementById('linkForm').reset();
+    document.getElementById('linkFormTitle').textContent = 'Magdagdag ng link';
+    document.getElementById('lSave').textContent = 'Idagdag';
+    document.getElementById('lCancel').hidden = true;
+    msg(document.getElementById('linkMsg'), '');
+  }
+  function startEditLink(l) {
+    resetLinkForm();
+    linkEditing = l;
+    document.getElementById('linkFormTitle').textContent = 'I-edit ang link';
+    document.getElementById('lSave').textContent = 'I-save';
+    document.getElementById('lCancel').hidden = false;
+    document.getElementById('lTitle').value = l.title;
+    document.getElementById('lUrl').value = l.url;
+    document.getElementById('linkForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function wireLinkForm() {
+    document.getElementById('lCancel').onclick = resetLinkForm;
+    document.getElementById('linkForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const m = document.getElementById('linkMsg');
+      let url = document.getElementById('lUrl').value.trim();
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+      try { const u = new URL(url); if (!u.hostname.includes('.')) throw 0; } catch { return msg(m, 'Mukhang mali ang URL.'); }
+      const fields = { title: document.getElementById('lTitle').value.trim(), url };
+      const btn = document.getElementById('lSave'); btn.disabled = true;
+      if (linkEditing) {
+        const { data, error } = await sb.from('links').update(fields).eq('id', linkEditing.id).select().single();
+        btn.disabled = false;
+        if (error) return msg(m, friendly(error));
+        links[links.findIndex(x => x.id === data.id)] = data;
+      } else {
+        const { data, error } = await sb.from('links').insert({ ...fields, user_id: user.id, position: links.length }).select().single();
+        btn.disabled = false;
+        if (error) return msg(m, friendly(error));
+        links.push(data);
+      }
+      paintLinks(); resetLinkForm(); toast('Na-save ang link');
+    };
+  }
+
+  // ---------- Profile ----------
+  function wireProfile() {
+    const pUser = document.getElementById('pUser');
+    pUser.oninput = () => { pUser.value = pUser.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); };
+    document.getElementById('pForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const m = document.getElementById('pMsg');
+      const fields = { username: pUser.value, display_name: document.getElementById('pName').value.trim() || null, bio: document.getElementById('pBio').value.trim() || null };
+      if (fields.username !== profile.username && !confirm(`Palitan ang link mo sa padalaph.net/${fields.username}? Hindi na gagana ang luma.`)) return;
+      const { data, error } = await sb.from('profiles').update(fields).eq('id', user.id).select().single();
+      if (error) return msg(m, friendly(error));
+      profile = data; msg(m, ''); paintHeader(); paintProfile(); toast('Na-save ang profile');
+    };
+    document.getElementById('avFile').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const prep = await P.prepareImage(f, 400, false);
+        const path = `${user.id}/avatar-${Date.now()}.${prep.ext}`;
+        const { error: upErr } = await sb.storage.from(P.BUCKET).upload(path, prep.blob, { contentType: prep.blob.type, cacheControl: '31536000' });
+        if (upErr) throw upErr;
+        const old = profile.avatar_path;
+        const { data, error } = await sb.from('profiles').update({ avatar_path: path }).eq('id', user.id).select().single();
+        if (error) throw error;
+        if (old) sb.storage.from(P.BUCKET).remove([old]);
+        profile = data; paintProfile(); toast('Na-update ang photo');
+      } catch (err) { msg(document.getElementById('pMsg'), friendly(err)); }
+      e.target.value = '';
+    };
+    document.getElementById('avRemove').onclick = async () => {
+      const old = profile.avatar_path;
+      const { data, error } = await sb.from('profiles').update({ avatar_path: null }).eq('id', user.id).select().single();
+      if (error) return toast(friendly(error));
+      if (old) sb.storage.from(P.BUCKET).remove([old]);
+      profile = data; paintProfile();
+    };
+  }
+
+  async function deletePage() {
+    if (!confirm('Buburahin ang page mo, lahat ng QR at links. Hindi na ito maibabalik. Ituloy?')) return;
+    const { data: files } = await sb.storage.from(P.BUCKET).list(user.id, { limit: 1000 });
+    if (files && files.length) await sb.storage.from(P.BUCKET).remove(files.map(f => `${user.id}/${f.name}`));
+    const { error } = await sb.from('profiles').delete().eq('id', user.id);
+    if (error) return toast(friendly(error));
+    profile = null; toast('Nabura na ang page mo'); renderClaim();
+  }
+
+  signOutBtn.onclick = async () => { await sb.auth.signOut(); };
+
+  // ---------------- Boot ----------------
+  async function boot() {
+    const { data: { session } } = await sb.auth.getSession();
+    user = session?.user || null;
+    if (recovering) return renderNewPassword();
+    if (!user) return renderAuth(claimHint ? 'signup' : 'signup');
+    const { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    if (error) { view.innerHTML = `<div class="wrap"><div class="msg err">${esc(friendly(error))}</div></div>`; return; }
+    profile = data;
+    profile ? renderEditor() : renderClaim();
+  }
+
+  let lastUserId;
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') { recovering = true; user = session?.user; return renderNewPassword(); }
+    const uid = session?.user?.id || null;
+    if (event === 'INITIAL_SESSION') { lastUserId = uid; return; }
+    if (uid !== lastUserId) { lastUserId = uid; setTimeout(boot, 0); }
+  });
+  boot();
+})();
+</script>
+</body>
+</html>

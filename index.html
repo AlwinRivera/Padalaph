@@ -3,454 +3,143 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>PadalaPH — Hanapin ang Pinakamura at Pinakamabilis na Padala</title>
-<meta name="description" content="I-compare ang Western Union, Wise, Remitly, GCash at iba pa. Libre, real-time, para sa bawat OFW at pamilyang Pilipino." />
-<meta property="og:title" content="PadalaPH — Pinakamura at Pinakamabilis na Padala" />
-<meta property="og:description" content="I-compare ang lahat ng remittance services sa isang click. Para sa OFW. Gawa ng Pilipino." />
+<title>PadalaPH — Isang link para sa lahat ng QR at links mo</title>
+<meta name="description" content="Ilagay ang GCash, Maya at bank QR mo sa iisang page. I-share ang link, i-scan o i-save ng pamilya, padala agad. Libre." />
+<meta property="og:title" content="PadalaPH — Isang link para sa lahat ng QR mo" />
+<meta property="og:description" content="GCash, Maya, bank QR at links sa iisang page. Libre, para sa bawat pamilyang Pilipino." />
 <meta property="og:type" content="website" />
+<meta property="og:url" content="https://padalaph.net/" />
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/style.css" />
 <style>
-  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-  :root {
-    --blue:#1A56DB; --blue-lt:#EBF3FF; --blue-dk:#0F3BAA;
-    --gold:#F5A623; --gold-lt:#FEF3DC;
-    --green:#16A34A; --green-lt:#DCFCE7;
-    --ink:#0D0D0D; --ink-2:#444; --ink-3:#888;
-    --line:#E5E5E5; --surface:#F7F8FA; --white:#FFFFFF;
-    --radius:12px; --radius-lg:20px;
-  }
-  html { scroll-behavior:smooth; }
-  body { font-family:'DM Sans',sans-serif; color:var(--ink); background:var(--white); font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased; }
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: center; max-width: 1040px; margin: 0 auto; padding: 4.5rem 1.5rem 3.5rem; }
+  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding-top: 3rem; gap: 2.5rem; } }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: var(--gold-lt); color: #7A4E00; padding: 6px 14px; border-radius: 100px; margin-bottom: 1.25rem; }
+  .hero h1 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: clamp(36px, 5.6vw, 58px); line-height: 1.1; letter-spacing: -1px; margin-bottom: 1.25rem; }
+  .hero h1 em { color: var(--blue); }
+  .hero p.lead { font-size: 18px; color: var(--ink-2); max-width: 500px; margin-bottom: 1.75rem; }
+  .claim { display: flex; gap: 8px; max-width: 480px; }
+  .claim .prefix-input { flex: 1; background: var(--white); }
+  .claim .prefix-input span { font-size: 16px; }
+  .claim input { width: 100%; padding: 12px 14px 12px 2px; font-size: 16px; font-family: inherit; outline: none; background: transparent; }
+  @media (max-width: 480px) { .claim { flex-direction: column; } }
+  .note { font-size: 13px; color: var(--ink-3); margin-top: .75rem; }
 
-  nav { display:flex; align-items:center; justify-content:space-between; padding:1.25rem 2rem; border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(255,255,255,0.95); backdrop-filter:blur(8px); z-index:100; }
-  .logo { font-family:'DM Serif Display',serif; font-size:22px; color:var(--ink); text-decoration:none; letter-spacing:-0.5px; }
-  .logo span { color:var(--blue); }
-  .nav-right { display:flex; align-items:center; gap:10px; }
-  .rate-status { font-size:12px; font-weight:500; color:var(--ink-3); display:flex; align-items:center; gap:5px; }
-  .rate-dot { width:7px; height:7px; border-radius:50%; background:#ccc; display:inline-block; flex-shrink:0; transition:background 0.3s; }
-  .rate-dot.live { background:var(--green); animation:pulse 2s infinite; }
-  .nav-tag { font-size:12px; font-weight:600; background:var(--gold-lt); color:#7A4E00; padding:4px 12px; border-radius:100px; }
-  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+  /* phone mock */
+  .phone { width: 300px; max-width: 100%; margin: 0 auto; background: var(--surface); border: 10px solid var(--ink); border-radius: 42px; padding: 1.75rem 1rem 1.25rem; box-shadow: 0 30px 60px rgba(13,13,13,.18); }
+  .phone .avatar { width: 64px; height: 64px; font-size: 26px; margin: 0 auto .5rem; }
+  .phone .nm { text-align: center; font-family: 'DM Serif Display', serif; font-size: 20px; }
+  .phone .hd { text-align: center; font-size: 12px; color: var(--ink-3); margin-bottom: .9rem; }
+  .mini-qr { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: .65rem; margin-bottom: .6rem; }
+  .mini-qr .top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; margin-bottom: .5rem; }
+  .mini-qr .prov { font-size: 10px; padding: 2px 8px; }
+  .mini-qr canvas { width: 108px; height: 108px; margin: 0 auto; image-rendering: pixelated; }
+  .mini-link { background: var(--white); border: 1.5px solid var(--line); border-radius: 10px; text-align: center; font-size: 13px; font-weight: 600; padding: 8px; margin-top: .45rem; }
 
-  .hero { padding:5rem 2rem 3rem; text-align:center; max-width:700px; margin:0 auto; }
-  .hero-pill { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:500; background:var(--blue-lt); color:var(--blue-dk); padding:6px 14px; border-radius:100px; margin-bottom:1.5rem; }
-  .hero-pill-dot { width:7px; height:7px; border-radius:50%; background:var(--blue); display:inline-block; animation:pulse 2s infinite; }
-  .hero h1 { font-family:'DM Serif Display',serif; font-size:clamp(34px,6vw,54px); line-height:1.15; letter-spacing:-1px; margin-bottom:1.25rem; }
-  .hero h1 em { font-style:italic; color:var(--blue); }
-  .hero p { font-size:17px; color:var(--ink-2); max-width:480px; margin:0 auto 1rem; line-height:1.7; }
-  .hero-note { font-size:13px; color:var(--ink-3); margin-bottom:2.5rem; }
+  .how { background: var(--surface); padding: 4rem 1.5rem; }
+  .how-inner { max-width: 1040px; margin: 0 auto; }
+  .how h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: clamp(28px, 4vw, 38px); text-align: center; margin-bottom: 2.5rem; letter-spacing: -.5px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  @media (max-width: 820px) { .steps { grid-template-columns: 1fr; } }
+  .step { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.5rem; }
+  .step .n { width: 32px; height: 32px; border-radius: 50%; background: var(--blue-lt); color: var(--blue-dk); font-weight: 600; display: flex; align-items: center; justify-content: center; margin-bottom: .9rem; }
+  .step h3 { font-size: 17px; margin-bottom: .35rem; }
+  .step p { color: var(--ink-2); font-size: 15px; }
 
-  .tool-wrap { max-width:600px; margin:0 auto; padding:0 1rem 4rem; }
-  .tool-card { background:var(--white); border:1px solid var(--line); border-radius:var(--radius-lg); padding:2rem; box-shadow:0 4px 24px rgba(0,0,0,0.06); }
-  .tool-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem; }
-  @media(max-width:480px){ .tool-grid{grid-template-columns:1fr} }
-  .field { display:flex; flex-direction:column; gap:6px; }
-  .field label { font-size:12px; font-weight:600; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.5px; }
-  .field select, .field input { width:100%; padding:10px 14px; font-size:15px; font-family:'DM Sans',sans-serif; border:1.5px solid var(--line); border-radius:var(--radius); background:var(--white); color:var(--ink); outline:none; transition:border-color 0.15s; -webkit-appearance:none; }
-  .field select:focus, .field input:focus { border-color:var(--blue); }
-  .field-full { margin-bottom:1rem; }
-  .rate-preview { font-size:12px; color:var(--ink-3); margin-top:5px; min-height:16px; }
-  .rate-preview.loaded { color:var(--green); font-weight:500; }
+  .why { max-width: 1040px; margin: 0 auto; padding: 4rem 1.5rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  @media (max-width: 820px) { .why { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 480px) { .why { grid-template-columns: 1fr; } }
+  .why div { padding: 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--line); }
+  .why .ic { font-size: 24px; margin-bottom: .5rem; }
+  .why h4 { font-size: 15px; margin-bottom: .25rem; }
+  .why p { font-size: 14px; color: var(--ink-2); }
 
-  /* receive method chips */
-  .method-chips { display:flex; flex-wrap:wrap; gap:8px; }
-  .method-chip { display:flex; align-items:center; gap:6px; padding:8px 14px; border:1.5px solid var(--line); border-radius:100px; font-size:13px; font-weight:500; cursor:pointer; background:var(--white); color:var(--ink-2); transition:all 0.15s; user-select:none; }
-  .method-chip:hover { border-color:#aaa; }
-  .method-chip.active { border-color:var(--blue); background:var(--blue-lt); color:var(--blue-dk); }
-  .method-chip .chip-icon { font-size:15px; }
-
-  .compare-btn { width:100%; padding:14px; font-size:16px; font-family:'DM Sans',sans-serif; font-weight:600; background:var(--blue); color:var(--white); border:none; border-radius:var(--radius); cursor:pointer; transition:background 0.15s,transform 0.1s; margin-top:1rem; }
-  .compare-btn:hover { background:var(--blue-dk); }
-  .compare-btn:active { transform:scale(0.99); }
-  .compare-btn:disabled { background:#aaa; cursor:not-allowed; }
-
-  .results { margin-top:1.25rem; display:none; flex-direction:column; gap:10px; animation:fadeUp 0.3s ease; }
-  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
-  .results-label { font-size:12px; font-weight:600; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:2px; }
-
-  .result-item { background:var(--white); border:1px solid var(--line); border-radius:var(--radius); padding:1rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; text-decoration:none; color:inherit; cursor:pointer; transition:border-color 0.15s; }
-  .result-item:hover { border-color:#aaa; }
-  .result-item.best { border:2px solid var(--blue); background:var(--blue-lt); }
-  .result-left { flex:1; }
-  .best-tag { display:inline-block; font-size:11px; font-weight:600; background:var(--blue); color:var(--white); padding:2px 8px; border-radius:100px; margin-bottom:5px; letter-spacing:0.3px; }
-  .result-name { font-size:15px; font-weight:600; color:var(--ink); display:block; margin-bottom:2px; }
-  .result-meta { font-size:12px; color:var(--ink-3); display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:3px; }
-  .meta-chip { background:var(--surface); border-radius:100px; padding:2px 8px; font-size:11px; font-weight:500; color:var(--ink-2); }
-  .meta-chip.fast { background:var(--green-lt); color:#166534; }
-  .result-right { text-align:right; flex-shrink:0; }
-  .result-amount { font-family:'DM Serif Display',serif; font-size:22px; color:var(--ink); display:block; line-height:1.2; }
-  .result-fee { font-size:12px; color:var(--ink-3); }
-  .result-cta { font-size:12px; font-weight:600; color:var(--blue); margin-top:2px; display:block; }
-
-  .no-results { text-align:center; padding:1.5rem; color:var(--ink-3); font-size:14px; background:var(--surface); border-radius:var(--radius); }
-  .savings-banner { background:var(--gold-lt); border:1px solid #F5D99A; border-radius:var(--radius); padding:12px 16px; font-size:14px; color:#7A4E00; font-weight:500; text-align:center; }
-  .timestamp { font-size:11px; color:var(--ink-3); text-align:center; margin-top:4px; }
-
-  .section { padding:4rem 2rem; max-width:700px; margin:0 auto; }
-  .section-label { font-size:12px; font-weight:600; color:var(--blue); text-transform:uppercase; letter-spacing:1px; margin-bottom:0.5rem; }
-  .section h2 { font-family:'DM Serif Display',serif; font-size:30px; color:var(--ink); margin-bottom:0.5rem; letter-spacing:-0.5px; }
-  .section-sub { font-size:15px; color:var(--ink-2); margin-bottom:2rem; }
-
-  .corridors { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
-  .corridor-btn { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; cursor:pointer; text-align:left; transition:border-color 0.15s,background 0.15s; font-family:'DM Sans',sans-serif; }
-  .corridor-btn:hover { background:var(--blue-lt); border-color:var(--blue); }
-  .corridor-route { font-size:14px; font-weight:600; color:var(--ink); display:block; margin-bottom:2px; }
-  .corridor-curr { font-size:12px; color:var(--ink-3); display:block; }
-  .corridor-rate { font-size:11px; color:var(--green); font-weight:500; display:block; margin-top:3px; min-height:14px; }
-
-  .why-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1rem; margin-top:1.5rem; }
-  .why-card { background:var(--surface); border-radius:var(--radius); padding:1.25rem; }
-  .why-icon { width:36px; height:36px; background:var(--blue-lt); border-radius:8px; display:flex; align-items:center; justify-content:center; margin-bottom:0.75rem; font-size:18px; }
-  .why-card h3 { font-size:14px; font-weight:600; color:var(--ink); margin-bottom:4px; }
-  .why-card p { font-size:13px; color:var(--ink-2); line-height:1.5; }
-
-  .divider { height:1px; background:var(--line); max-width:700px; margin:0 auto; }
-  footer { padding:2rem; text-align:center; font-size:13px; color:var(--ink-3); border-top:1px solid var(--line); line-height:2; }
-  footer strong { color:var(--ink-2); }
+  .cta { text-align: center; padding: 3.5rem 1.5rem 1rem; }
+  .cta h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: clamp(26px, 4vw, 36px); margin-bottom: 1rem; }
 </style>
 </head>
 <body>
-
-<nav>
-  <a class="logo" href="/">Padala<span>PH</span></a>
+<nav class="top">
+  <a href="/" class="logo">Padala<span>PH</span></a>
   <div class="nav-right">
-    <span class="rate-status">
-      <span class="rate-dot" id="rateDot"></span>
-      <span id="rateStatusText">Nag-lo-load...</span>
-    </span>
-    <span class="nav-tag">Libre · Real-time</span>
+    <a href="/app" class="btn ghost sm" id="navLogin">Sign in</a>
+    <a href="/app" class="btn sm" id="navCta">Gumawa ng page</a>
   </div>
 </nav>
 
 <section class="hero">
-  <div class="hero-pill"><span class="hero-pill-dot"></span>Live na exchange rates ngayon</div>
-  <h1>Hanapin ang <em>pinakamura</em><br>at pinakamabilis na padala</h1>
-  <p>I-compare ang Western Union, Wise, Remitly, GCash at iba pa — sa isang click lang.</p>
-  <p class="hero-note">Libre gamitin. Walang registration. Para sa bawat pamilyang Pilipino.</p>
-</section>
-
-<div class="tool-wrap">
-  <div class="tool-card">
-    <div class="tool-grid">
-      <div class="field">
-        <label>Nagpapadala mula sa</label>
-        <select id="from-country" onchange="updateRatePreview()">
-          <option value="SAR">🇸🇦 Saudi Arabia</option>
-          <option value="AED">🇦🇪 UAE / Dubai</option>
-          <option value="USD">🇺🇸 United States</option>
-          <option value="HKD">🇭🇰 Hong Kong</option>
-          <option value="SGD">🇸🇬 Singapore</option>
-          <option value="QAR">🇶🇦 Qatar</option>
-          <option value="GBP">🇬🇧 United Kingdom</option>
-          <option value="CAD">🇨🇦 Canada</option>
-          <option value="AUD">🇦🇺 Australia</option>
-        </select>
-        <div class="rate-preview" id="ratePreview">Nag-lo-load ng live rates...</div>
-      </div>
-      <div class="field">
-        <label>Halaga (PHP)</label>
-        <input type="number" id="amount" value="10000" min="500" step="500" />
-      </div>
-    </div>
-
-    <div class="field field-full">
-      <label>Paano tatanggap ang pamilya mo?</label>
-      <div class="method-chips" id="methodChips">
-        <div class="method-chip active" data-method="all" onclick="selectMethod(this)">
-          <span class="chip-icon">🔍</span> Lahat
-        </div>
-        <div class="method-chip" data-method="gcash" onclick="selectMethod(this)">
-          <span class="chip-icon">📱</span> GCash
-        </div>
-        <div class="method-chip" data-method="bank" onclick="selectMethod(this)">
-          <span class="chip-icon">🏦</span> Bank
-        </div>
-        <div class="method-chip" data-method="cash" onclick="selectMethod(this)">
-          <span class="chip-icon">💵</span> Cash pickup
-        </div>
-        <div class="method-chip" data-method="maya" onclick="selectMethod(this)">
-          <span class="chip-icon">💜</span> Maya
-        </div>
-      </div>
-    </div>
-
-    <button class="compare-btn" id="compareBtn" onclick="compare()" disabled>Nag-lo-load ng rates...</button>
-    <div class="results" id="results"></div>
+  <div>
+    <span class="pill">🇵🇭 Libre · Gawa ng Pilipino</span>
+    <h1>Isang link para sa <em>lahat ng QR</em> mo.</h1>
+    <p class="lead">Ilagay ang GCash, Maya at bank QR mo, kasama ang mga link mo, sa iisang page. I-share sa pamilya. I-scan o i-save nila, padala agad.</p>
+    <form class="claim" id="claimForm">
+      <label class="prefix-input"><span>padalaph.net/</span><input id="claimInput" placeholder="pangalan-mo" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Username"></label>
+      <button class="btn" type="submit">Kunin ang link</button>
+    </form>
+    <p class="note">Walang bayad. Ilang segundo lang.</p>
   </div>
-</div>
-
-<div class="divider"></div>
-<section class="section">
-  <div class="section-label">Mga sikat na ruta</div>
-  <h2>Saan ka nagpapadala?</h2>
-  <p class="section-sub">I-click ang iyong ruta para makita agad ang pinakamababang bayad ngayon.</p>
-  <div class="corridors">
-    <button class="corridor-btn" onclick="setCorridor('SAR')">
-      <span class="corridor-route">🇸🇦 Saudi → PH</span>
-      <span class="corridor-curr">SAR to PHP</span>
-      <span class="corridor-rate" id="rate-SAR"></span>
-    </button>
-    <button class="corridor-btn" onclick="setCorridor('AED')">
-      <span class="corridor-route">🇦🇪 UAE → PH</span>
-      <span class="corridor-curr">AED to PHP</span>
-      <span class="corridor-rate" id="rate-AED"></span>
-    </button>
-    <button class="corridor-btn" onclick="setCorridor('USD')">
-      <span class="corridor-route">🇺🇸 US → PH</span>
-      <span class="corridor-curr">USD to PHP</span>
-      <span class="corridor-rate" id="rate-USD"></span>
-    </button>
-    <button class="corridor-btn" onclick="setCorridor('HKD')">
-      <span class="corridor-route">🇭🇰 Hong Kong → PH</span>
-      <span class="corridor-curr">HKD to PHP</span>
-      <span class="corridor-rate" id="rate-HKD"></span>
-    </button>
-    <button class="corridor-btn" onclick="setCorridor('SGD')">
-      <span class="corridor-route">🇸🇬 Singapore → PH</span>
-      <span class="corridor-curr">SGD to PHP</span>
-      <span class="corridor-rate" id="rate-SGD"></span>
-    </button>
-    <button class="corridor-btn" onclick="setCorridor('QAR')">
-      <span class="corridor-route">🇶🇦 Qatar → PH</span>
-      <span class="corridor-curr">QAR to PHP</span>
-      <span class="corridor-rate" id="rate-QAR"></span>
-    </button>
+  <div class="phone" aria-hidden="true">
+    <div class="avatar">JD</div>
+    <div class="nm">Juan Dela Cruz</div>
+    <div class="hd">padalaph.net/juan</div>
+    <div class="mini-qr"><div class="top">GCash ko <span class="prov prov-gcash">GCash</span></div><canvas id="demo1"></canvas></div>
+    <div class="mini-qr"><div class="top">Maya <span class="prov prov-maya">Maya</span></div><canvas id="demo2"></canvas></div>
+    <div class="mini-link">Facebook</div>
   </div>
 </section>
 
-<div class="divider"></div>
-<section class="section">
-  <div class="section-label">Bakit PadalaPH</div>
-  <h2>Gawa para sa OFW</h2>
-  <p class="section-sub">Hindi kami Swiss. Hindi kami Amerikano. Pilipino kami — at alam namin kung gaano kahalaga ang bawat piso.</p>
-  <div class="why-grid">
-    <div class="why-card">
-      <div class="why-icon">💸</div>
-      <h3>Libre gamitin</h3>
-      <p>Walang bayad, walang registration, walang catch.</p>
-    </div>
-    <div class="why-card">
-      <div class="why-icon">⚡</div>
-      <h3>Live na rates</h3>
-      <p>Tunay na exchange rates na ina-update araw-araw — hindi hula, hindi luma.</p>
-    </div>
-    <div class="why-card">
-      <div class="why-icon">🏧</div>
-      <h3>GCash at cash pickup</h3>
-      <p>I-filter ang mga provider na may GCash, bank, o cash pickup sa Cebuana, MLhuillier, Palawan.</p>
-    </div>
-    <div class="why-card">
-      <div class="why-icon">🇵🇭</div>
-      <h3>Filipino-first</h3>
-      <p>Sa wikang naiintindihan natin. Para sa ating pamilya.</p>
+<section class="how">
+  <div class="how-inner">
+    <h2>Paano gumagana</h2>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>Kunin ang link mo</h3><p>Pumili ng username, hal. padalaph.net/juan.</p></div>
+      <div class="step"><div class="n">2</div><h3>I-upload ang QR mo</h3><p>Screenshot ng GCash, Maya o bank QR. Automatic naming binabasa ang QR para siguradong gumagana.</p></div>
+      <div class="step"><div class="n">3</div><h3>I-share</h3><p>Ipadala ang link o ang QR ng page mo. Puwedeng i-save ng pamilya ang QR at i-upload sa app nila.</p></div>
     </div>
   </div>
 </section>
 
-<footer>
-  <strong>PadalaPH</strong> — Para sa bawat pamilyang naghihintay.<br>
-  Gawa sa Cebu, Pilipinas 🇵🇭<br>
-  <span style="font-size:11px;">Comparison tool lamang. Hindi kami nagpapadala ng pera. Exchange rates are live from open.er-api.com. Provider fees are indicative — always verify on the provider's site before sending.</span>
-</footer>
+<section class="why">
+  <div><div class="ic">💸</div><h4>Para sa padala</h4><p>GCash, Maya, GoTyme, SeaBank, bank QR Ph at iba pa.</p></div>
+  <div><div class="ic">📲</div><h4>I-save sa phone</h4><p>Isang tap para ma-download ang QR at ma-scan mula sa gallery.</p></div>
+  <div><div class="ic">🔗</div><h4>Links din</h4><p>Facebook, TikTok, online shop, kahit anong link.</p></div>
+  <div><div class="ic">🆓</div><h4>Libre</h4><p>Walang bayad, walang ads sa page mo.</p></div>
+</section>
 
+<section class="cta">
+  <h2>Para sa bawat pamilyang naghihintay.</h2>
+  <a href="/app" class="btn">Gumawa ng page ko</a>
+</section>
+
+<footer class="foot">© PadalaPH · Gawa sa Cebu 🇵🇭 · Hindi kami nagpapadala ng pera; ang QR ay galing sa may-ari ng page.</footer>
+
+<script src="/assets/vendor/supabase.js"></script>
+<script src="/assets/vendor/qrcode.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/common.js"></script>
 <script>
-const API_KEY = '23dea21c9723ac0312e342a0';
-const CURRENCIES = ['SAR','AED','USD','HKD','SGD','QAR','GBP','CAD','AUD'];
-
-// Each provider lists: fees, speed info, and exactly which receive methods they support in PH.
-// Sources: provider websites, Wise PH blog, SendMoneyCompare (verified May 2026)
-// NOTE: fees are indicative. Actual fees vary by corridor and amount. Always check provider site.
-const PROVIDERS = [
-  {
-    name: 'Wise',
-    feePercent: 0.006,
-    rateMultiplier: 1.000,
-    url: 'https://wise.prf.hn/click/camref:1110lC8yJ',
-    methods: ['all','gcash','bank'],        // Wise supports GCash + bank in PH
-    speedByMethod: { gcash:'Ilang oras', bank:'1–2 araw', all:'1–2 araw' },
-    noteByMethod:  { gcash:'Mid-market rate · pinakamura para sa bank/GCash', bank:'Mid-market rate · pinakamura para sa bank/GCash', all:'Mid-market rate · 0.6% fee' },
-  },
-  {
-    name: 'Remitly Economy',
-    feePercent: 0.010,
-    rateMultiplier: 0.998,
-    url: 'https://www.remitly.com/us/en/philippines',
-    methods: ['all','gcash','bank','cash','maya'],
-    speedByMethod: { gcash:'30 minuto', bank:'3–5 araw', cash:'3–5 araw', maya:'30 minuto', all:'30 min – 5 araw' },
-    noteByMethod:  { gcash:'Mabilis sa GCash · mababang bayad', bank:'Pinakamababang bayad · matagal', cash:'Available sa maraming pickup center', maya:'Direkta sa Maya wallet', all:'Mababang bayad · lahat ng paraan' },
-  },
-  {
-    name: 'Remitly Express',
-    feePercent: 0.020,
-    rateMultiplier: 1.002,
-    url: 'https://www.remitly.com/us/en/philippines',
-    methods: ['all','gcash','bank','cash','maya'],
-    speedByMethod: { gcash:'5 minuto', bank:'Ilang oras', cash:'5 minuto', maya:'5 minuto', all:'5 minuto' },
-    noteByMethod:  { gcash:'Pinakamabilis · mas mataas na bayad', bank:'Express bank deposit', cash:'Express cash pickup', maya:'Express Maya deposit', all:'Pinakamabilis · mas mataas na bayad' },
-  },
-  {
-    name: 'GCash Padala',
-    feePercent: 0.015,
-    rateMultiplier: 1.001,
-    url: 'https://www.gcash.com/',
-    methods: ['all','gcash'],               // GCash Padala only delivers to GCash wallet
-    speedByMethod: { gcash:'30 minuto', all:'30 minuto' },
-    noteByMethod:  { gcash:'Direkta sa GCash · madaling gamitin', all:'GCash wallet delivery lamang' },
-  },
-  {
-    name: 'Western Union',
-    feePercent: 0.025,
-    rateMultiplier: 0.995,
-    url: 'https://www.westernunion.com/ph/en/home.html',
-    methods: ['all','gcash','bank','cash','maya'],
-    speedByMethod: { gcash:'30 minuto', bank:'Hanggang 7 araw', cash:'30 minuto', maya:'30 minuto', all:'30 min – 7 araw' },
-    noteByMethod:  { gcash:'Puwede sa GCash · mas mataas na bayad', bank:'Matagal pero maaasahan', cash:'500,000+ locations worldwide', maya:'Direkta sa Maya', all:'Pinakamalawak na network' },
-  },
-];
-
-let phpRates = {};
-let ratesLoaded = false;
-let ratesTimestamp = null;
-let selectedMethod = 'all';
-
-// ─── RECEIVE METHOD CHIPS ──────────────────────────────────────
-function selectMethod(el) {
-  document.querySelectorAll('.method-chip').forEach(c => c.classList.remove('active'));
-  el.classList.add('active');
-  selectedMethod = el.dataset.method;
-}
-
-// ─── FETCH LIVE RATES ──────────────────────────────────────────
-async function fetchRates() {
-  try {
-    const url = API_KEY === '23dea21c9723ac0312e342a0'
-      ? 'https://open.er-api.com/v6/latest/PHP'
-      : `https://v6.exchangerate-api.com/v6/${API_KEY}/latest/PHP`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('API error');
-    const data = await res.json();
-    if (!data.rates) throw new Error('No rates');
-    CURRENCIES.forEach(cur => {
-      if (data.rates[cur]) phpRates[cur] = 1 / data.rates[cur];
-    });
-    ratesLoaded = true;
-    ratesTimestamp = new Date();
-    onRatesLoaded();
-  } catch (err) {
-    console.warn('Fallback rates:', err.message);
-    phpRates = { SAR:15.0, AED:15.3, USD:56.5, HKD:7.25, SGD:42.3, QAR:15.5, GBP:72.0, CAD:41.5, AUD:37.0 };
-    ratesLoaded = true;
-    ratesTimestamp = null;
-    onRatesLoaded();
-  }
-}
-
-function onRatesLoaded() {
-  const dot = document.getElementById('rateDot');
-  const txt = document.getElementById('rateStatusText');
-  if (ratesTimestamp) {
-    dot.classList.add('live');
-    txt.textContent = 'Live rates';
-  } else {
-    dot.style.background = '#F5A623';
-    txt.textContent = 'Indicative rates';
-  }
-  const btn = document.getElementById('compareBtn');
-  btn.disabled = false;
-  btn.textContent = 'I-compare ngayon →';
-  CURRENCIES.forEach(cur => {
-    const el = document.getElementById('rate-' + cur);
-    if (el && phpRates[cur]) el.textContent = `₱${phpRates[cur].toFixed(2)} / 1 ${cur}`;
-  });
-  updateRatePreview();
-}
-
-function updateRatePreview() {
-  const cur = document.getElementById('from-country').value;
-  const el = document.getElementById('ratePreview');
-  if (!ratesLoaded || !phpRates[cur]) {
-    el.textContent = 'Nag-lo-load ng live rates...';
-    el.className = 'rate-preview';
-    return;
-  }
-  el.textContent = `Live rate: 1 ${cur} = ₱${phpRates[cur].toFixed(4)}`;
-  el.className = 'rate-preview loaded';
-}
-
-// ─── COMPARE ──────────────────────────────────────────────────
-function compare() {
-  if (!ratesLoaded) return;
-  const cur = document.getElementById('from-country').value;
-  const php = parseFloat(document.getElementById('amount').value) || 10000;
-  if (php < 100) return;
-
-  // Filter providers that support the selected receive method
-  const filtered = PROVIDERS.filter(p => p.methods.includes(selectedMethod));
-
-  if (filtered.length === 0) {
-    const resultsEl = document.getElementById('results');
-    resultsEl.style.display = 'flex';
-    resultsEl.innerHTML = `<div class="no-results">Walang provider ang sumusuporta sa pamamaraang ito para sa piling bansa. Subukan ang ibang paraan.</div>`;
-    return;
-  }
-
-  const computed = filtered.map(p => {
-    const fee = Math.round(php * p.feePercent);
-    const rateAdjust = Math.round(php * (p.rateMultiplier - 1));
-    const received = Math.round(php - fee + rateAdjust);
-    const speed = p.speedByMethod[selectedMethod] || p.speedByMethod['all'];
-    const note  = p.noteByMethod[selectedMethod]  || p.noteByMethod['all'];
-    return { ...p, received, fee, speed, note };
-  }).sort((a, b) => b.received - a.received);
-
-  const savings = computed[0].received - computed[computed.length - 1].received;
-  const timeStr = ratesTimestamp
-    ? `Exchange rate na-update: ${ratesTimestamp.toLocaleTimeString('fil-PH',{hour:'2-digit',minute:'2-digit'})} · Provider fees: indicative`
-    : 'Rates: indicative · Palaging i-verify sa provider bago magpadala';
-
-  const resultsEl = document.getElementById('results');
-  resultsEl.style.display = 'flex';
-
-  let html = '<div class="results-label">Resulta ng paghahambing</div>';
-  computed.forEach((p, i) => {
-    const isFast = ['5 minuto','30 minuto','Ilang oras'].some(s => p.speed.includes(s.split(' ')[0]));
-    html += `
-      <a class="result-item ${i===0?'best':''}" href="${p.url}" target="_blank" rel="noopener noreferrer">
-        <div class="result-left">
-          ${i===0?'<span class="best-tag">Pinakamura</span>':''}
-          <span class="result-name">${p.name}</span>
-          <div class="result-meta">
-            <span class="meta-chip ${isFast?'fast':''}">${p.speed}</span>
-            <span class="meta-chip">${p.note}</span>
-          </div>
-        </div>
-        <div class="result-right">
-          <span class="result-amount">₱${p.received.toLocaleString()}</span>
-          <span class="result-fee">bayad: ₱${p.fee.toLocaleString()}</span>
-          <span class="result-cta">Pumunta →</span>
-        </div>
-      </a>`;
+  // decorative sample QRs in the phone mock
+  [['demo1', 'https://padalaph.net/juan#gcash'], ['demo2', 'https://padalaph.net/juan#maya']].forEach(([id, t]) => {
+    const src = P.qrCanvas(t, 216), dst = document.getElementById(id);
+    dst.width = src.width; dst.height = src.height; dst.getContext('2d').drawImage(src, 0, 0);
   });
 
-  if (savings > 0 && computed.length > 1) {
-    html += `<div class="savings-banner">Makatitipid ka ng hanggang <strong>₱${savings.toLocaleString()}</strong> kung pipiliin ang pinakamura.</div>`;
-  }
-  html += `<div class="timestamp">${timeStr}</div>`;
+  const ci = document.getElementById('claimInput');
+  ci.oninput = () => { ci.value = ci.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); };
+  document.getElementById('claimForm').onsubmit = (e) => {
+    e.preventDefault();
+    location.href = '/app' + (ci.value ? '?claim=' + encodeURIComponent(ci.value) : '');
+  };
 
-  resultsEl.innerHTML = html;
-  resultsEl.scrollIntoView({ behavior:'smooth', block:'nearest' });
-}
-
-function setCorridor(currency) {
-  document.getElementById('from-country').value = currency;
-  updateRatePreview();
-  document.querySelector('.tool-card').scrollIntoView({ behavior:'smooth', block:'center' });
-  setTimeout(compare, 400);
-}
-
-fetchRates();
+  P.sb.auth.getSession().then(({ data }) => {
+    if (data.session) {
+      document.getElementById('navLogin').hidden = true;
+      document.getElementById('navCta').textContent = 'Dashboard';
+    }
+  });
 </script>
 </body>
 </html>
