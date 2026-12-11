@@ -43,6 +43,7 @@
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
+  const cardUrl = (q) => publicUrl(q.card_path || q.image_path);
   const publicUrl = (path) => path ? sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl : '';
   const pageUrl = (username) => location.origin + '/' + username;
   const qrUrl = (username, id) => pageUrl(username) + '#' + String(id).slice(0, 8);
@@ -94,7 +95,8 @@
   function loadImage(src) {
     return new Promise((res, rej) => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = rej; img.src = src; });
   }
-  async function decodeQrFromImage(img) {
+  // Find a QR in an image. Returns { data, box } with box in the image's natural pixels, or null.
+  async function scanQr(img) {
     if (!window.jsQR) return null;
     for (const max of [1400, 900, 600]) {
       const scale = Math.min(3, max / Math.max(img.naturalWidth, img.naturalHeight));
@@ -103,9 +105,36 @@
       const ctx = c.getContext('2d', { willReadFrequently: true });
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
       const out = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
-      if (out && out.data) return out.data;
+      if (out && out.data) {
+        const L = out.location, pts = [L.topLeftCorner, L.topRightCorner, L.bottomLeftCorner, L.bottomRightCorner];
+        const xs = pts.map(p => p.x / scale), ys = pts.map(p => p.y / scale);
+        const x = Math.min(...xs), y = Math.min(...ys);
+        return { data: out.data, box: { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y } };
+      }
     }
     return null;
+  }
+  async function decodeQrFromImage(img) { const r = await scanQr(img); return r ? r.data : null; }
+
+  // Square, white card around the QR so the grid stays tidy and the code is big in Show mode.
+  // Skips the crop when the QR already fills most of the image.
+  async function cropCard(img, box, px = 720) {
+    if (!box) return null;
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const side0 = Math.max(box.w, box.h);
+    if (side0 / Math.min(W, H) > 0.8 && Math.abs(W - H) / Math.max(W, H) < 0.15) return null;
+    const side = Math.min(Math.max(W, H), side0 * 1.32);
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const sx = cx - side / 2, sy = cy - side / 2;
+    const c = document.createElement('canvas'); c.width = c.height = px;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, px, px);
+    ctx.imageSmoothingEnabled = side < px ? false : true;
+    const k = px / side;
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, px, px);
+    // anything outside the source stays white (drawImage clips), fine for QR quiet zones
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    return blob ? { blob, ext: 'png' } : null;
   }
   function parseEmv(payload) {
     if (!payload || !/^000201/.test(payload)) return null;
@@ -227,12 +256,13 @@
           <span class="chip" style="--pc:${prov(q.provider).color}">${esc(prov(q.provider).name)}</span>
           <h2>${esc(q.label)}</h2>
           ${q.account_name ? `<p class="acct">${esc(q.account_name)}</p>` : ''}
-          <img src="${esc(publicUrl(q.image_path))}" alt="QR code for ${esc(q.label)}">
+          <img crossorigin="anonymous" src="${esc(cardUrl(q))}" alt="QR code for ${esc(q.label)}">
         </section>`).join('')}
       </div>
       ${items.length > 1 ? `<div class="dots">${items.map(() => '<i></i>').join('')}</div>` : ''}
       <div class="show-bottom">
         <button class="btn quiet" data-a="save">${ICONS.download} Save to photos</button>
+        ${opts.onSign ? `<button class="btn quiet" data-a="sign">Print sign</button>` : ''}
       </div>`;
     document.body.appendChild(el);
     document.documentElement.style.overflow = 'hidden';
@@ -262,9 +292,43 @@
       if (a.dataset.a === 'close') close();
       else if (a.dataset.a === 'save') { opts.onSave && opts.onSave(q); downloadUrl(publicUrl(q.image_path), `${slugify(q.label)}.${(q.image_path.split('.').pop() || 'png')}`); }
       else if (a.dataset.a === 'share') { opts.onShare ? opts.onShare(q) : null; }
+      else if (a.dataset.a === 'sign' && opts.onSign) opts.onSign(q);
     });
     el.querySelector('[data-a=close]').focus();
     return { close };
+  }
+
+  // Print-ready A6 counter sign (1240x1748 px, 300 dpi).
+  // source: an <img> or <canvas> holding the QR. Returns a PNG blob.
+  async function makeSign({ headline, name, detail, source, color = '#15172A', handle }) {
+    try { await Promise.all([document.fonts.load('800 120px "Bricolage Grotesque"'), document.fonts.load('600 40px Geist')]); } catch { }
+    const W = 1240, H = 1748, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    const display = '"Bricolage Grotesque", Geist, system-ui, sans-serif', body = 'Geist, system-ui, sans-serif';
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    // colored header
+    x.fillStyle = color; x.fillRect(0, 0, W, 300);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const fit = (text, font, size, maxW) => { let s2 = size; do { x.font = `${font.replace('{s}', s2)}`; s2 -= 4; } while (x.measureText(text).width > maxW && s2 > 30); };
+    fit(headline, `800 {s}px ${display}`, 150, W - 140); x.fillText(headline, W / 2, 158);
+    // name
+    x.fillStyle = '#15172A';
+    fit(name, `800 {s}px ${display}`, 86, W - 160); x.fillText(name, W / 2, 400);
+    if (detail) { x.fillStyle = '#4A4D63'; fit(detail, `600 {s}px ${body}`, 46, W - 200); x.fillText(detail, W / 2, 476); }
+    // QR
+    const q = 960, qx = (W - q) / 2, qy = 540;
+    x.fillStyle = '#fff'; x.strokeStyle = '#E3E4EC'; x.lineWidth = 6;
+    x.beginPath(); x.roundRect ? x.roundRect(qx - 20, qy - 20, q + 40, q + 40, 40) : x.rect(qx - 20, qy - 20, q + 40, q + 40); x.fill(); x.stroke();
+    x.imageSmoothingEnabled = false;
+    const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
+    const k = Math.min(q / sw, q / sh), dw = sw * k, dh = sh * k;
+    x.drawImage(source, qx + (q - dw) / 2, qy + (q - dh) / 2, dw, dh);
+    // footer
+    x.fillStyle = '#15172A'; x.font = `600 44px ${body}`;
+    x.fillText(handle ? `All my QRs: padalaph.net/${handle}` : 'padalaph.net', W / 2, 1600);
+    x.fillStyle = '#7C7F95'; x.font = `500 32px ${body}`;
+    x.fillText('Made with PadalaPH', W / 2, 1666);
+    return await new Promise(r => c.toBlob(r, 'image/png'));
   }
 
   // Sheet with a generated QR for a page URL
@@ -275,15 +339,22 @@
     const s = openSheet('Your page QR', `
       <p style="color:var(--ink-2);margin:-8px 0 14px">Print it, post it, or put it on your counter. It always opens ${esc(url.replace(/^https?:\/\//, ''))}.</p>
       <div style="background:#fff;border-radius:20px;padding:10px;border:1px solid var(--line);max-width:340px;margin:0 auto 16px" id="pqr"></div>
-      <div style="display:flex;gap:10px"><button class="btn block" data-a="dl">${ICONS.download} Save QR</button><button class="btn quiet block" data-a="share">${ICONS.share} Share link</button></div>`);
+      <div style="display:flex;gap:10px;margin-bottom:10px"><button class="btn block" data-a="dl">${ICONS.download} Save QR</button><button class="btn quiet block" data-a="share">${ICONS.share} Share link</button></div>
+      <button class="btn ink block" data-a="sign">Download a printable sign</button>
+      <p style="font-size:13px;color:var(--ink-3);margin-top:8px;text-align:center">A6 size, ready to print at any print shop. For a GCash-only sign, open that QR and tap Print sign.</p>`);
     s.el.querySelector('#pqr').appendChild(canvas);
     s.el.querySelector('[data-a=dl]').onclick = () => canvas.toBlob(b => saveBlob(b, `padalaph-${username}.png`), 'image/png');
     s.el.querySelector('[data-a=share]').onclick = () => shareLink(url, displayName || username);
+    s.el.querySelector('[data-a=sign]').onclick = async () => {
+      const blob = await makeSign({ headline: 'Scan to pay', name: displayName || '@' + username, detail: 'GCash, Maya, bank and more', source: qrCanvas(url, 960), handle: username });
+      if (window.T) T.track('sign_downloaded', { kind: 'page' });
+      saveBlob(blob, `padalaph-${username}-sign.png`);
+    };
   }
 
   window.P = {
     sb, BUCKET, PROVIDERS, prov, providerOptions, esc, publicUrl, pageUrl, qrUrl, initials, safeHref, ICONS, toast,
-    qrCanvas, loadImage, decodeQrFromImage, parseEmv, guessFromPayload, prepareImage,
+    qrCanvas, makeSign, loadImage, scanQr, cropCard, cardUrl, decodeQrFromImage, parseEmv, guessFromPayload, prepareImage,
     downloadUrl, saveBlob, copyText, shareLink, slugify, openSheet, showMode, showPageQr
   };
 })();

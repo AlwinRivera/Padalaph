@@ -72,13 +72,19 @@
   }
   if (!/^[a-z0-9_]{3,30}$/.test(username)) return notFound();
 
-  const { data: profile, error } = await sb.from('profiles').select('*').eq('username', username).maybeSingle();
-  if (error || !profile) return notFound();
-
-  const [{ data: links }, { data: qrsAll }] = await Promise.all([
-    sb.from('links').select('*').eq('user_id', profile.id).order('position').order('created_at'),
-    sb.from('qr_codes').select('*').eq('user_id', profile.id).order('position').order('created_at')
-  ]);
+  // The server inlines the page data (window.__PAGE__) so it renders without waiting on another request.
+  let profile, links, qrsAll;
+  const pre = window.__PAGE__;
+  if (pre && pre.profile && pre.profile.username === username) { ({ profile, links, qrs: qrsAll } = pre); }
+  else {
+    const { data, error } = await sb.from('profiles').select('*').eq('username', username).maybeSingle();
+    if (error || !data) return notFound();
+    profile = data;
+    [{ data: links }, { data: qrsAll }] = await Promise.all([
+      sb.from('links').select('*').eq('user_id', profile.id).order('position').order('created_at'),
+      sb.from('qr_codes').select('*').eq('user_id', profile.id).order('position').order('created_at')
+    ]);
+  }
   // Owners viewing their own page get hidden ones from RLS; keep the public view honest.
   const qrs = (qrsAll || []).filter(q => q.is_public !== false);
   const name = profile.display_name || '@' + profile.username;
@@ -92,7 +98,7 @@
   const cards = qrs.map((q, i) => `
     <button class="qcard" style="--pc:${prov(q.provider).color}" data-i="${i}" aria-label="Show ${esc(q.label)} QR full screen">
       <div class="band"></div>
-      <div class="qimg"><img loading="lazy" src="${esc(publicUrl(q.image_path))}" alt=""></div>
+      <div class="qimg"><img loading="lazy" crossorigin="anonymous" src="${esc(P.cardUrl(q))}" alt=""></div>
       <div class="qmeta"><div class="qlabel">${esc(q.label)}</div><div class="qsub">${esc(q.account_name || prov(q.provider).name)}</div></div>
     </button>`).join('');
 
@@ -115,21 +121,28 @@
 
   T.track('profile_viewed', { username: profile.username, qr_count: qrs.length, link_count: (links || []).length });
 
+  // Visit stats the owner sees in their wallet. Owners looking at their own page don't count.
+  const { data: sess } = await sb.auth.getSession();
+  const isOwner = sess.session && sess.session.user.id === profile.id;
+  const rec = (kind, qrId) => { if (isOwner) return; sb.from('page_events').insert({ profile_id: profile.id, kind, qr_id: qrId || null }).then(() => { }, () => { }); };
+  rec('view');
+
   const open = (i, from) => {
     T.track('qr_enlarged', { username: profile.username, provider: qrs[i].provider, from });
+    rec('qr_open', qrs[i].id);
     P.showMode(qrs, {
       start: i,
-      onSave: (q) => T.track('qr_saved', { username: profile.username, provider: q.provider }),
-      onShare: (q) => { T.track('qr_link_shared', { username: profile.username, provider: q.provider }); P.shareLink(P.qrUrl(profile.username, q.id), `${name}: ${q.label}`); },
+      onSave: (q) => { T.track('qr_saved', { username: profile.username, provider: q.provider }); rec('qr_save', q.id); },
+      onShare: (q) => { T.track('qr_link_shared', { username: profile.username, provider: q.provider }); rec('share', q.id); P.shareLink(P.qrUrl(profile.username, q.id), `${name}: ${q.label}`); },
       onView: (q) => history.replaceState(null, '', '#' + String(q.id).slice(0, 8)),
       onClose: () => history.replaceState(null, '', location.pathname + location.search)
     });
   };
   root.addEventListener('click', (e) => {
     const c = e.target.closest('.qcard'); if (c) return open(+c.dataset.i, 'card');
-    if (e.target.closest('.lbtn')) T.track('link_clicked', { username: profile.username });
+    if (e.target.closest('.lbtn')) { T.track('link_clicked', { username: profile.username }); rec('link_click'); }
   });
-  document.getElementById('shareBtn').onclick = () => { T.track('page_shared', { username: profile.username }); P.shareLink(P.pageUrl(profile.username), name); };
+  document.getElementById('shareBtn').onclick = () => { T.track('page_shared', { username: profile.username }); rec('share'); P.shareLink(P.pageUrl(profile.username), name); };
   document.getElementById('pageQrBtn').onclick = () => { T.track('page_qr_opened', { username: profile.username, from: 'profile' }); P.showPageQr(profile.username, profile.display_name); };
 
   // Direct link to one QR: padalaph.net/juan#3f2a91bc

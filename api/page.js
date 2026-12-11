@@ -1,0 +1,100 @@
+// Serves padalaph.net/<username>: the static profile page with real link-preview tags
+// (Messenger, Viber and Facebook don't run JavaScript) and the page data inlined so it
+// renders without a second round trip. On any failure it serves the plain page.
+const fs = require('fs');
+const path = require('path');
+
+const SUPABASE_URL = 'https://hgjesupnhbwdqqbmqdoe.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_lL71cC9BT0YtxpEWC55lpA_MeicB_fi'; // public, row-level security applies
+const SITE = 'https://padalaph.net';
+const NAMES = { gcash: 'GCash', maya: 'Maya', gotyme: 'GoTyme', seabank: 'SeaBank', shopeepay: 'ShopeePay', bpi: 'BPI', bdo: 'BDO', unionbank: 'UnionBank', bank: 'bank', paypal: 'PayPal', facebook: 'Facebook', messenger: 'Messenger', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', viber: 'Viber', telegram: 'Telegram', line: 'LINE', wifi: 'Wi-Fi', website: 'website', other: 'QR' };
+
+let TEMPLATE = null;
+function template() {
+  if (!TEMPLATE) TEMPLATE = fs.readFileSync(path.join(process.cwd(), 'u.html'), 'utf8');
+  return TEMPLATE;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// JSON that is safe to place inside <script>
+const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+async function rest(query, signal) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${query}`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, signal });
+  if (!r.ok) throw new Error('supabase ' + r.status);
+  return r.json();
+}
+
+function listNames(qrs) {
+  const seen = [];
+  for (const q of qrs) { const n = NAMES[q.provider] || 'QR'; if (!seen.includes(n)) seen.push(n); }
+  if (!seen.length) return '';
+  if (seen.length === 1) return seen[0];
+  return seen.slice(0, -1).slice(0, 3).join(', ') + (seen.length > 4 ? ' and more' : ' and ' + seen[seen.length - 1]);
+}
+
+module.exports = async (req, res) => {
+  let html;
+  try { html = template(); } catch (e) { res.statusCode = 500; return res.end('Page unavailable'); }
+  const username = String((req.query && req.query.u) || '').toLowerCase();
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+
+  if (!/^[a-z0-9_]{3,30}$/.test(username)) { res.statusCode = 404; return res.end(html); }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2500);
+  try {
+    const profiles = await rest(`profiles?username=eq.${username}&select=id,username,display_name,bio,avatar_path`, ctrl.signal);
+    const profile = profiles[0];
+    if (!profile) {
+      clearTimeout(timer);
+      res.statusCode = 404;
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+      return res.end(html.replace('<title>PadalaPH</title>', `<title>padalaph.net/${esc(username)} is available — PadalaPH</title>`));
+    }
+    const [qrs, links] = await Promise.all([
+      rest(`qr_codes?user_id=eq.${profile.id}&is_public=eq.true&select=id,user_id,label,provider,account_name,image_path,card_path,is_public,position,created_at&order=position,created_at`, ctrl.signal),
+      rest(`links?user_id=eq.${profile.id}&select=id,title,url,position,created_at&order=position,created_at`, ctrl.signal)
+    ]);
+    clearTimeout(timer);
+
+    const name = profile.display_name || '@' + profile.username;
+    const kinds = listNames(qrs);
+    const title = `${name} — PadalaPH`;
+    const desc = qrs.length
+      ? `Scan or save ${name.split(' ')[0]}'s ${kinds} QR${qrs.length > 1 ? 's' : ''}. ${profile.bio ? profile.bio.slice(0, 120) : ''}`.trim()
+      : (profile.bio || `${name}'s links on PadalaPH.`);
+    const url = `${SITE}/${profile.username}`;
+    const image = `${SITE}/assets/og.png`;
+
+    const head = [
+      `<title>${esc(title)}</title>`,
+      `<meta name="description" content="${esc(desc)}" />`,
+      `<link rel="canonical" href="${esc(url)}" />`,
+      `<meta property="og:title" content="${esc(title)}" />`,
+      `<meta property="og:description" content="${esc(desc)}" />`,
+      `<meta property="og:type" content="profile" />`,
+      `<meta property="og:url" content="${esc(url)}" />`,
+      `<meta property="og:image" content="${esc(image)}" />`,
+      `<meta property="og:image:width" content="1200" />`,
+      `<meta property="og:image:height" content="630" />`,
+      `<meta property="og:site_name" content="PadalaPH" />`,
+      `<meta name="twitter:card" content="summary_large_image" />`,
+      `<script>window.__PAGE__=${safeJson({ profile, qrs, links })};</script>`
+    ].join('\n');
+
+    html = html
+      .replace(/<title>[^<]*<\/title>\n?/, '')
+      .replace(/<meta name="description"[^>]*>\n?/, '')
+      .replace(/<meta property="og:[^"]+"[^>]*>\n?/g, '')
+      .replace('<meta name="theme-color"', () => head + '\n<meta name="theme-color"');
+
+    res.statusCode = 200;
+    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=120');
+    return res.end(html);
+  } catch (e) {
+    clearTimeout(timer);
+    res.statusCode = 200;
+    res.setHeader('Cache-Control', 'no-store');
+    return res.end(html);
+  }
+};

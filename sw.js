@@ -1,7 +1,7 @@
 /* PadalaPH service worker: opens the wallet fast and keeps QR images available offline. */
-const VERSION = 'v2-2026-12-11';
+const VERSION = 'v21-2026-12-11';
 const SHELL = 'shell-' + VERSION;
-const IMAGES = 'qr-images-v1';
+const IMAGES = 'qr-images-v2';
 const SHELL_FILES = [
   '/app',
   '/assets/style.css', '/assets/common.js', '/assets/config.js', '/assets/telemetry.js', '/assets/favicon.svg',
@@ -14,7 +14,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('shell-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith('shell-') && k !== SHELL) || k === 'qr-images-v1').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -26,9 +26,10 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.includes('/storage/v1/object/public/qr-images/')) {
     e.respondWith(caches.open(IMAGES).then(async (c) => {
       const hit = await c.match(req);
-      if (hit) return hit;
+      // An opaque copy can't serve code that reads pixels (signs, crops); refetch in that case.
+      if (hit && !(req.mode === 'cors' && hit.type === 'opaque')) return hit;
       const res = await fetch(req);
-      if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+      if (res.ok) c.put(req, res.clone());
       return res;
     }));
     return;

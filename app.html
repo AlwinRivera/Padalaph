@@ -76,6 +76,13 @@
   .tabs button svg { width: 20px; height: 20px; }
   .tabs button[aria-current="page"] { background: var(--paper); color: var(--ink); }
   @media (max-width: 380px) { .tabs button { padding: 0 14px; } .tabs button span { display: none; } }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+  .stats > div { background: var(--paper); border-radius: var(--r-lg); padding: 14px 14px 12px; box-shadow: var(--shadow-card); }
+  .stats b { display: block; font-family: var(--display); font-weight: 800; font-size: 30px; letter-spacing: -0.04em; line-height: 1; }
+  .stats span { font-size: 13px; color: var(--ink-2); }
+  .stats-note { font-size: 12.5px; color: var(--ink-3); margin: 0 4px 6px; }
+  .stats.empty-stats { display: flex; align-items: center; gap: 12px; background: var(--cobalt-soft); border-radius: var(--r-lg); padding: 14px 14px 14px 18px; margin-bottom: 8px; }
+  .stats.empty-stats p { flex: 1; font-size: 14.5px; color: var(--cobalt-deep); }
   .offline { text-align: center; font-size: 13px; color: var(--ink-3); margin-bottom: 10px; }
 </style>
 </head>
@@ -106,6 +113,7 @@
 
   let user = null, profile = null, qrs = [], links = [], tab = 'wallet', recovering = false, offline = false;
   let deferredInstall = null;
+  let stats = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (tab === 'wallet' && profile) renderWallet(); });
 
   const friendly = (err) => {
@@ -255,6 +263,18 @@
     if (a.dataset.act === 'pageqr') { T.track('page_qr_opened', { from: 'app' }); P.showPageQr(profile.username, profile.display_name); }
   });
 
+  async function loadStats() {
+    try { const { data, error } = await sb.rpc('my_page_stats', { days: 7 }); if (!error && data) { stats = data; if (tab === 'wallet' && !document.querySelector('.sheet-wrap, .show')) renderWallet(); } } catch { }
+  }
+  function statsStrip() {
+    if (!stats) return '';
+    if (!stats.views && !stats.opens && !stats.saves) {
+      return qrs.length ? `<div class="stats empty-stats"><p>No visits this week yet. Share your link in your bio or group chats.</p><button class="btn sm" data-act="share">Share link</button></div>` : '';
+    }
+    const t = (n, one, many) => `<div><b>${n}</b><span>${n === 1 ? one : many}</span></div>`;
+    return `<div class="stats" aria-label="Last 7 days">${t(stats.views, 'page visit', 'page visits')}${t(stats.opens, 'QR opened', 'QRs opened')}${t(stats.saves, 'QR saved', 'QRs saved')}</div><p class="stats-note">Last 7 days</p>`;
+  }
+
   // ================= Wallet =================
   function installBanner() {
     if (isStandalone() || localStorage.getItem('padalaph.installDismissed')) return '';
@@ -268,14 +288,15 @@
     const cards = qrs.map((q, i) => `<div class="qcard-wrap">
         <button class="qcard" style="--pc:${prov(q.provider).color}" data-show="${i}" aria-label="Show ${esc(q.label)} full screen">
           <div class="band"></div>${q.is_public === false ? `<span class="flag">Private</span>` : ''}
-          <div class="qimg"><img loading="lazy" src="${esc(publicUrl(q.image_path))}" alt=""></div>
-          <div class="qmeta"><div class="qlabel">${esc(q.label)}</div><div class="qsub">${esc(q.account_name || prov(q.provider).name)}</div></div>
+          <div class="qimg"><img loading="lazy" crossorigin="anonymous" src="${esc(P.cardUrl(q))}" alt=""></div>
+          <div class="qmeta"><div class="qlabel">${esc(q.label)}</div><div class="qsub">${stats && stats.per_qr && stats.per_qr[q.id] ? `${stats.per_qr[q.id]} uses this week` : esc(q.account_name || prov(q.provider).name)}</div></div>
         </button>
         <button class="icon-btn edit" data-edit="${i}" aria-label="Edit ${esc(q.label)}">${ICONS.edit}</button></div>`).join('');
     view.innerHTML = `<div class="wrap">
       ${offline ? '<p class="offline">Offline. Showing your saved QRs.</p>' : ''}
       ${pagebar()}
       ${installBanner()}
+      ${statsStrip()}
       <div class="title-row"><h1>My QRs</h1>${qrs.length ? `<button class="btn" data-add>${ICONS.plus} Add QRs</button>` : ''}</div>
       ${qrs.length ? `<div class="grid">${cards}</div>` : `<div class="empty">
         <h2>Add your first QRs</h2>
@@ -288,6 +309,17 @@
       T.track('qr_shown', { provider: qrs[i].provider, from: 'wallet', standalone: isStandalone() });
       P.showMode(qrs, { start: i, owner: true,
         onSave: (q) => T.track('qr_saved', { provider: q.provider, from: 'wallet' }),
+        onSign: async (q) => {
+          toast('Making your sign…');
+          try {
+            const img = await P.loadImage(P.cardUrl(q));
+            const pv = prov(q.provider);
+            const payment = pv.group === 'Payments';
+            const blob = await P.makeSign({ headline: payment ? 'Scan to pay' : 'Scan me', name: profile.display_name || q.label, detail: [pv.name, q.account_name].filter(Boolean).join(': '), source: img, color: pv.color, handle: q.is_public === false ? null : profile.username });
+            T.track('sign_downloaded', { kind: 'qr', provider: q.provider });
+            P.saveBlob(blob, `${P.slugify(q.label)}-sign.png`);
+          } catch (e) { T.error(e, { where: 'sign' }); toast('Couldn\u2019t make the sign. Try again.'); }
+        },
         onShare: (q) => {
           if (q.is_public === false) return toast('This QR is private. Make it public to share its link.');
           P.shareLink(P.qrUrl(profile.username, q.id), q.label);
@@ -303,6 +335,37 @@
 
   // ---------- Add QRs (bulk, with auto-detect review) ----------
   fileIn.onchange = () => { const files = [...fileIn.files].filter(f => f.type.startsWith('image/')).slice(0, 12); fileIn.value = ''; if (files.length) addFlow(files); };
+
+  async function uploadCard(card) {
+    if (!card) return null;
+    const path = `${user.id}/card-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${card.ext}`;
+    const up = await sb.storage.from(P.BUCKET).upload(path, card.blob, { contentType: 'image/png', cacheControl: '31536000' });
+    return up.error ? null : path;
+  }
+
+  // QRs added before smart crop: make their card once, quietly.
+  let backfilling = false;
+  async function backfillCards() {
+    if (backfilling || offline) return;
+    backfilling = true;
+    const todo = qrs.filter(q => !q.card_path && !q.card_checked);
+    for (const q of todo) {
+      q.card_checked = true;
+      try {
+        const img = await P.loadImage(publicUrl(q.image_path));
+        const scan = await P.scanQr(img);
+        const card = scan ? await P.cropCard(img, scan.box) : null;
+        const path = await uploadCard(card);
+        if (!path) continue;
+        const { data, error } = await sb.from('qr_codes').update({ card_path: path }).eq('id', q.id).select().single();
+        if (error) { sb.storage.from(P.BUCKET).remove([path]); continue; }
+        const i = qrs.findIndex(x => x.id === q.id); if (i >= 0) qrs[i] = data;
+        T.track('qr_card_backfilled', { provider: q.provider });
+      } catch (e) { T.error(e, { where: 'card_backfill' }); }
+    }
+    backfilling = false;
+    if (todo.length) { saveCache(); if (tab === 'wallet' && !document.querySelector('.sheet-wrap, .show')) renderWallet(); }
+  }
 
   async function addFlow(files) {
     T.track('qr_add_started', { files: files.length });
@@ -327,7 +390,10 @@
       try {
         r.prep = await P.prepareImage(r.file, 1200, true);
         el.querySelector('.th').src = URL.createObjectURL(r.prep.blob);
-        r.payload = await P.decodeQrFromImage(r.prep.img);
+        r.scan = await P.scanQr(r.prep.img);
+        r.payload = r.scan ? r.scan.data : null;
+        r.card = r.scan ? await P.cropCard(r.prep.img, r.scan.box) : null;
+        if (r.card) el.querySelector('.th').src = URL.createObjectURL(r.card.blob);
         const g = P.guessFromPayload(r.payload);
         if (g.provider) el.querySelector('[data-f=provider]').value = g.provider;
         el.querySelector('[data-f=label]').value = g.label || '';
@@ -367,10 +433,11 @@
         try {
           const up = await sb.storage.from(P.BUCKET).upload(path, r.prep.blob, { contentType: r.prep.blob.type, cacheControl: '31536000' });
           if (up.error) throw up.error;
-          const row = { user_id: user.id, image_path: path, provider: f('provider').value, label: (f('label').value.trim() || prov(f('provider').value).name).slice(0, 60),
+          const cardPath = await uploadCard(r.card);
+          const row = { user_id: user.id, image_path: path, card_path: cardPath, provider: f('provider').value, label: (f('label').value.trim() || prov(f('provider').value).name).slice(0, 60),
             account_name: f('account').value.trim() || null, is_public: !f('private').checked, payload: r.payload ? r.payload.slice(0, 2000) : null, position: qrs.length };
           const { data, error } = await sb.from('qr_codes').insert(row).select().single();
-          if (error) { sb.storage.from(P.BUCKET).remove([path]); throw error; }
+          if (error) { sb.storage.from(P.BUCKET).remove([path, cardPath].filter(Boolean)); throw error; }
           qrs.push(data); r.status = 'saved'; el.remove(); done++;
           T.track('qr_added', { provider: data.provider, readable: !!r.payload, is_public: data.is_public, qr_count: qrs.length });
         } catch (err) { failed++; T.error(err, { where: 'qr_bulk_save' }); note(msg, friendly(err)); }
@@ -387,7 +454,7 @@
     const i = qrs.indexOf(q);
     const s = P.openSheet('Edit QR', `
       <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
-        <img id="eImg" src="${esc(publicUrl(q.image_path))}" alt="" style="width:96px;height:96px;border-radius:14px;border:1px solid var(--line);background:#fff;object-fit:contain">
+        <img id="eImg" crossorigin="anonymous" src="${esc(P.cardUrl(q))}" alt="" style="width:96px;height:96px;border-radius:14px;border:1px solid var(--line);background:#fff;object-fit:contain">
         <div><button class="btn quiet sm" id="eReplace">Replace image</button><input type="file" id="eFile" accept="image/*" hidden><p id="eSt" style="font-size:13px;color:var(--ink-3);margin-top:6px"></p></div>
       </div>
       <div class="notice" id="eMsg" hidden></div>
@@ -409,8 +476,10 @@
       const f = $('eFile').files[0]; if (!f) return;
       $('eSt').textContent = 'Reading…';
       newImg = await P.prepareImage(f, 1200, true);
-      newImg.payload = await P.decodeQrFromImage(newImg.img);
-      $('eImg').src = URL.createObjectURL(newImg.blob);
+      const scan = await P.scanQr(newImg.img);
+      newImg.payload = scan ? scan.data : null;
+      newImg.card = scan ? await P.cropCard(newImg.img, scan.box) : null;
+      $('eImg').src = URL.createObjectURL((newImg.card || newImg).blob);
       $('eSt').textContent = newImg.payload ? 'QR found' : 'Couldn’t read a QR in this image';
     };
     const move = async (d) => {
@@ -430,10 +499,11 @@
           const up = await sb.storage.from(P.BUCKET).upload(path, newImg.blob, { contentType: newImg.blob.type, cacheControl: '31536000' });
           if (up.error) throw up.error;
           fields.image_path = path; fields.payload = newImg.payload ? newImg.payload.slice(0, 2000) : null;
+          fields.card_path = await uploadCard(newImg.card);
         }
         const { data, error } = await sb.from('qr_codes').update(fields).eq('id', q.id).select().single();
         if (error) throw error;
-        if (path) sb.storage.from(P.BUCKET).remove([q.image_path]);
+        if (path) sb.storage.from(P.BUCKET).remove([q.image_path, q.card_path].filter(Boolean));
         qrs[qrs.indexOf(q)] = data; saveCache(); s.close(); renderWallet(); toast('Saved');
         if (q.is_public !== data.is_public) T.track('qr_visibility_changed', { is_public: data.is_public });
       } catch (err) { if (path) sb.storage.from(P.BUCKET).remove([path]); note($('eMsg'), friendly(err)); $('eSave').disabled = false; }
@@ -442,7 +512,7 @@
       if (!confirm(`Delete "${q.label}"? This can't be undone.`)) return;
       const { error } = await sb.from('qr_codes').delete().eq('id', q.id);
       if (error) return note($('eMsg'), friendly(error));
-      sb.storage.from(P.BUCKET).remove([q.image_path]);
+      sb.storage.from(P.BUCKET).remove([q.image_path, q.card_path].filter(Boolean));
       qrs.splice(qrs.indexOf(q), 1); saveCache(); s.close(); renderWallet(); toast('Deleted');
       T.track('qr_deleted', { provider: q.provider });
     };
@@ -586,6 +656,8 @@
       await loadContent();
       offline = false;
       if (!document.querySelector('.sheet-wrap, .show')) showApp(tab);
+      setTimeout(backfillCards, 800);
+      loadStats();
     } catch (err) {
       if (profile) { offline = true; if (!document.querySelector('.sheet-wrap, .show')) showApp(tab); }
       else view.innerHTML = `<div class="narrow"><div class="notice err">${esc(friendly(err))}</div><button class="btn" onclick="location.reload()">Try again</button></div>`;
