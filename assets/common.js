@@ -1,223 +1,289 @@
-/* PadalaPH shared helpers. Loaded after vendor/supabase.js, vendor/qrcode.js, config.js */
+/* PadalaPH shared helpers. Load after vendor/supabase.js, vendor/qrcode.js, config.js, telemetry.js */
 (function () {
   const cfg = window.PADALA_CONFIG;
   const sb = window.supabase.createClient(cfg.url, cfg.key, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
-
   const BUCKET = 'qr-images';
 
+  // name, brand color, group. Order here is the order in pickers.
   const PROVIDERS = {
-    gcash:     { name: 'GCash' },
-    maya:      { name: 'Maya' },
-    bank:      { name: 'Bank / QR Ph' },
-    gotyme:    { name: 'GoTyme' },
-    seabank:   { name: 'SeaBank' },
-    shopeepay: { name: 'ShopeePay' },
-    other:     { name: 'Iba pa' }
+    gcash:     { name: 'GCash',      color: '#0A6CFF', group: 'Payments' },
+    maya:      { name: 'Maya',       color: '#00A859', group: 'Payments' },
+    gotyme:    { name: 'GoTyme',     color: '#00A39A', group: 'Payments' },
+    seabank:   { name: 'SeaBank',    color: '#F37021', group: 'Payments' },
+    shopeepay: { name: 'ShopeePay',  color: '#EE4D2D', group: 'Payments' },
+    bpi:       { name: 'BPI',        color: '#B11116', group: 'Payments' },
+    bdo:       { name: 'BDO',        color: '#0033A0', group: 'Payments' },
+    unionbank: { name: 'UnionBank',  color: '#E46C0A', group: 'Payments' },
+    bank:      { name: 'Bank / QR Ph', color: '#334155', group: 'Payments' },
+    paypal:    { name: 'PayPal',     color: '#003087', group: 'Payments' },
+    facebook:  { name: 'Facebook',   color: '#1877F2', group: 'Socials' },
+    messenger: { name: 'Messenger',  color: '#0084FF', group: 'Socials' },
+    instagram: { name: 'Instagram',  color: '#D62976', group: 'Socials' },
+    tiktok:    { name: 'TikTok',     color: '#111111', group: 'Socials' },
+    whatsapp:  { name: 'WhatsApp',   color: '#1DA851', group: 'Socials' },
+    viber:     { name: 'Viber',      color: '#7360F2', group: 'Socials' },
+    telegram:  { name: 'Telegram',   color: '#229ED9', group: 'Socials' },
+    line:      { name: 'LINE',       color: '#06A94D', group: 'Socials' },
+    wifi:      { name: 'Wi-Fi',      color: '#15172A', group: 'Other' },
+    website:   { name: 'Website',    color: '#2B44FF', group: 'Other' },
+    other:     { name: 'Other',      color: '#6B7280', group: 'Other' }
   };
+  const prov = (k) => PROVIDERS[k] || PROVIDERS.other;
+
+  function providerOptions(selected) {
+    const groups = {};
+    for (const [k, v] of Object.entries(PROVIDERS)) (groups[v.group] ||= []).push([k, v]);
+    return Object.entries(groups).map(([g, items]) =>
+      `<optgroup label="${g}">${items.map(([k, v]) => `<option value="${k}"${k === selected ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>`
+    ).join('');
+  }
 
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-
-  function publicUrl(path) {
-    if (!path) return '';
-    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  }
-
-  function pageUrl(username) {
-    return location.origin + '/' + username;
-  }
-
+  const publicUrl = (path) => path ? sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl : '';
+  const pageUrl = (username) => location.origin + '/' + username;
+  const qrUrl = (username, id) => pageUrl(username) + '#' + String(id).slice(0, 8);
   function initials(name) {
     const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '?';
     return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
   }
+  const safeHref = (url) => /^https?:\/\//i.test(url || '') ? url : '#';
 
-  function safeHref(url) {
-    return /^https?:\/\//i.test(url || '') ? url : '#';
-  }
+  const ICONS = {
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 005.66 0l3-3a4 4 0 00-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 00-5.66 0l-3 3a4 4 0 005.66 5.66l1-1"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'
+  };
 
   // ---------- toast ----------
   let toastTimer;
   function toast(text) {
     let el = document.getElementById('toast');
-    if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.textContent = text;
-    el.classList.add('show');
+    el.classList.add('on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    toastTimer = setTimeout(() => el.classList.remove('on'), 2400);
   }
 
-  // ---------- QR generation (to canvas) ----------
-  function qrCanvas(text, px = 640) {
+  // ---------- QR generation ----------
+  function qrCanvas(text, px = 640, dark = '#15172A') {
     const qr = window.qrcode(0, 'M');
-    qr.addData(text);
-    qr.make();
-    const n = qr.getModuleCount();
-    const margin = 4;
-    const total = n + margin * 2;
-    const cell = Math.max(1, Math.floor(px / total));
-    const size = cell * total;
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
+    qr.addData(text); qr.make();
+    const n = qr.getModuleCount(), margin = 3, total = n + margin * 2;
+    const cell = Math.max(1, Math.floor(px / total)), size = cell * total;
+    const c = document.createElement('canvas'); c.width = c.height = size;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = '#0D0D0D';
-    for (let r = 0; r < n; r++)
-      for (let col = 0; col < n; col++)
-        if (qr.isDark(r, col)) ctx.fillRect((col + margin) * cell, (r + margin) * cell, cell, cell);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size); ctx.fillStyle = dark;
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++)
+      if (qr.isDark(r, col)) ctx.fillRect((col + margin) * cell, (r + margin) * cell, cell, cell);
     return c;
   }
 
-  // ---------- QR reading (jsQR loaded on demand pages) ----------
+  // ---------- QR reading ----------
   function loadImage(src) {
-    return new Promise((res, rej) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => res(img);
-      img.onerror = rej;
-      img.src = src;
-    });
+    return new Promise((res, rej) => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = rej; img.src = src; });
   }
-
   async function decodeQrFromImage(img) {
     if (!window.jsQR) return null;
-    const tries = [1400, 900, 600];
-    for (const max of tries) {
-      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.max(1, Math.round(img.naturalWidth * scale));
-      const h = Math.max(1, Math.round(img.naturalHeight * scale));
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
+    for (const max of [1400, 900, 600]) {
+      const scale = Math.min(3, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale)), h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-      const data = ctx.getImageData(0, 0, w, h);
-      const out = window.jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' });
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+      const out = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
       if (out && out.data) return out.data;
     }
     return null;
   }
-
-  // Parse top-level EMV (QR Ph) TLV fields: { '59': 'JUAN D.', '26': '...' }
   function parseEmv(payload) {
-    const out = {};
     if (!payload || !/^000201/.test(payload)) return null;
-    let i = 0;
+    const out = {}; let i = 0;
     while (i + 4 <= payload.length) {
-      const tag = payload.substr(i, 2);
-      const len = parseInt(payload.substr(i + 2, 2), 10);
+      const tag = payload.substr(i, 2), len = parseInt(payload.substr(i + 2, 2), 10);
       if (isNaN(len)) break;
-      out[tag] = payload.substr(i + 4, len);
-      i += 4 + len;
+      out[tag] = payload.substr(i + 4, len); i += 4 + len;
     }
     return out;
   }
-
-  // Best-effort guess of provider + account name from a QR Ph payload
+  // Guess provider, label and account name from a decoded QR payload.
   function guessFromPayload(payload) {
-    const res = { provider: null, accountName: null, isQrPh: false };
-    const emv = parseEmv(payload);
-    if (!emv) return res;
-    res.isQrPh = true;
+    const res = { provider: null, accountName: null, label: null, isQrPh: false, hidden: false };
+    if (!payload) return res;
     const up = payload.toUpperCase();
-    if (up.includes('GXCHPH')) res.provider = 'gcash';
-    else if (up.includes('PAPHPH')) res.provider = 'maya';
-    else if (up.includes('GOTYPH')) res.provider = 'gotyme';
-    else if (up.includes('SEABPH') || up.includes('SEABANK')) res.provider = 'seabank';
-    else if (up.includes('SHOPEE') || up.includes('SPAYPH')) res.provider = 'shopeepay';
-    else res.provider = 'bank';
-    if (emv['59']) res.accountName = emv['59'].trim();
+    const emv = parseEmv(payload);
+    if (emv) {
+      res.isQrPh = true;
+      const banks = [['GXCHPH', 'gcash'], ['PAPHPH', 'maya'], ['GOTYPH', 'gotyme'], ['SEABPH', 'seabank'], ['BOPIPH', 'bpi'], ['BNORPH', 'bdo'], ['UBPHPH', 'unionbank'], ['SHOPEE', 'shopeepay']];
+      res.provider = (banks.find(([code]) => up.includes(code)) || [null, 'bank'])[1];
+      if (emv['59']) res.accountName = emv['59'].trim();
+      res.label = prov(res.provider).name;
+      return res;
+    }
+    if (up.startsWith('WIFI:')) {
+      const ssid = (payload.match(/S:((?:\\.|[^;])*)/) || [])[1];
+      res.provider = 'wifi'; res.hidden = true;
+      res.label = ssid ? 'Wi-Fi: ' + ssid.replace(/\\(.)/g, '$1') : 'Wi-Fi';
+      return res;
+    }
+    let host = '';
+    try { host = new URL(payload).hostname.replace(/^www\./, '').toLowerCase(); } catch { }
+    if (host) {
+      const map = [[/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'facebook'], [/(^|\.)(m\.me|messenger\.com)$/, 'messenger'], [/(^|\.)instagram\.com$/, 'instagram'],
+        [/(^|\.)tiktok\.com$/, 'tiktok'], [/(^|\.)(wa\.me|whatsapp\.com)$/, 'whatsapp'], [/(^|\.)(viber\.com|vb\.me)$/, 'viber'], [/(^|\.)(t\.me|telegram\.me)$/, 'telegram'],
+        [/(^|\.)line\.me$/, 'line'], [/(^|\.)paypal\.(me|com)$/, 'paypal']];
+      res.provider = (map.find(([re]) => re.test(host)) || [null, 'website'])[1];
+      res.label = res.provider === 'website' ? host : prov(res.provider).name;
+      return res;
+    }
     return res;
   }
 
-  // Resize an image file; returns { blob, ext, img }
   async function prepareImage(file, maxSide = 1200, preferPng = true) {
     const url = URL.createObjectURL(file);
     try {
       const img = await loadImage(url);
       const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
       const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
       const toBlob = (type, q) => new Promise(r => c.toBlob(r, type, q));
-      let blob = preferPng ? await toBlob('image/png') : null;
-      let ext = 'png';
+      let blob = preferPng ? await toBlob('image/png') : null, ext = 'png';
       if (!blob || blob.size > 1.5 * 1024 * 1024) { blob = await toBlob('image/jpeg', 0.9); ext = 'jpg'; }
       return { blob, ext, img };
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    } finally { URL.revokeObjectURL(url); }
   }
 
+  // ---------- save / share ----------
   async function downloadUrl(url, filename) {
-    try {
-      const r = await fetch(url);
-      const blob = await r.blob();
-      downloadBlob(blob, filename);
-    } catch (e) {
-      window.open(url, '_blank', 'noopener');
-    }
+    try { const blob = await (await fetch(url)).blob(); await saveBlob(blob, filename); }
+    catch { window.open(url, '_blank', 'noopener'); }
   }
-
-  function downloadBlob(blob, filename) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
+  // On phones, the share sheet's "Save image" puts it straight into Photos.
+  async function saveBlob(blob, filename) {
+    const file = new File([blob], filename, { type: blob.type || 'image/png' });
+    if (navigator.canShare && /Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
-
-  async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); toast('Nakopya na ang link'); }
-    catch { prompt('Kopyahin ang link:', text); }
+  async function copyText(text, msg = 'Link copied') {
+    try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this link:', text); }
   }
-
   async function shareLink(url, title) {
-    if (navigator.share) {
-      try { await navigator.share({ title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-    }
+    if (navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     copyText(url);
   }
+  const slugify = (s) => String(s || 'qr').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'qr';
 
-  // Modal showing a generated QR for a URL, with download/share
-  function showPageQrModal(username, displayName) {
+  // ---------- sheet ----------
+  function openSheet(title, bodyHtml) {
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet-wrap';
+    wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="Close">${ICONS.close}</button></div>
+      <div class="sheet-body">${bodyHtml}</div></div>`;
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
+    const first = wrap.querySelector('input, select, textarea, button:not([data-close])');
+    if (first && matchMedia('(pointer:fine)').matches) first.focus();
+    return { el: wrap.querySelector('.sheet'), close };
+  }
+
+  // ---------- show mode ----------
+  // items: [{ id, label, provider, account_name, image_path }]
+  // opts: { start, owner, onSave(item), onShare(item) }
+  async function showMode(items, opts = {}) {
+    if (!items.length) return;
+    let wake = null;
+    try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch { }
+    const el = document.createElement('div');
+    el.className = 'show';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'QR codes');
+    el.innerHTML = `
+      <div class="show-top">
+        <button class="icon-btn" data-a="close" aria-label="Close">${ICONS.close}</button>
+        <span class="count" aria-live="polite"></span>
+        <button class="icon-btn" data-a="share" aria-label="Share this QR">${ICONS.share}</button>
+      </div>
+      <div class="show-track">${items.map(q => `
+        <section class="show-slide" aria-label="${esc(q.label)}">
+          <span class="chip" style="--pc:${prov(q.provider).color}">${esc(prov(q.provider).name)}</span>
+          <h2>${esc(q.label)}</h2>
+          ${q.account_name ? `<p class="acct">${esc(q.account_name)}</p>` : ''}
+          <img src="${esc(publicUrl(q.image_path))}" alt="QR code for ${esc(q.label)}">
+        </section>`).join('')}
+      </div>
+      ${items.length > 1 ? `<div class="dots">${items.map(() => '<i></i>').join('')}</div>` : ''}
+      <div class="show-bottom">
+        <button class="btn quiet" data-a="save">${ICONS.download} Save to photos</button>
+      </div>`;
+    document.body.appendChild(el);
+    document.documentElement.style.overflow = 'hidden';
+    const track = el.querySelector('.show-track');
+    const dots = [...el.querySelectorAll('.dots i')];
+    const count = el.querySelector('.count');
+    let idx = 0;
+    const paint = () => {
+      dots.forEach((d, i) => d.classList.toggle('on', i === idx));
+      count.textContent = items.length > 1 ? `${idx + 1} of ${items.length}` : '';
+      if (opts.onView) opts.onView(items[idx], idx);
+    };
+    const go = (i, smooth = true) => { idx = Math.max(0, Math.min(items.length - 1, i)); track.scrollTo({ left: idx * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); paint(); };
+    requestAnimationFrame(() => go(opts.start || 0, false));
+    let t; track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(track.scrollLeft / track.clientWidth); if (i !== idx) { idx = i; paint(); } }, 60); });
+    const close = () => {
+      el.remove(); document.documentElement.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      try { wake && wake.release(); } catch { }
+      if (opts.onClose) opts.onClose();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); };
+    document.addEventListener('keydown', onKey);
+    el.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      const q = items[idx];
+      if (a.dataset.a === 'close') close();
+      else if (a.dataset.a === 'save') { opts.onSave && opts.onSave(q); downloadUrl(publicUrl(q.image_path), `${slugify(q.label)}.${(q.image_path.split('.').pop() || 'png')}`); }
+      else if (a.dataset.a === 'share') { opts.onShare ? opts.onShare(q) : null; }
+    });
+    el.querySelector('[data-a=close]').focus();
+    return { close };
+  }
+
+  // Sheet with a generated QR for a page URL
+  function showPageQr(username, displayName) {
     const url = pageUrl(username);
     const canvas = qrCanvas(url, 720);
-    const wrap = document.createElement('div');
-    wrap.className = 'modal';
-    wrap.innerHTML = `
-      <div class="modal-box" role="dialog" aria-modal="true" aria-label="QR ng page">
-        <button class="icon-btn modal-close" aria-label="Isara">✕</button>
-        <h3>QR ng page ni ${esc(displayName || '@' + username)}</h3>
-        <div style="font-size:14px;color:var(--ink-3)">${esc(url.replace(/^https?:\/\//, ''))}</div>
-        <div class="modal-qr"></div>
-        <div class="modal-actions">
-          <button class="btn" data-act="dl">I-save ang QR</button>
-          <button class="btn ghost" data-act="share">I-share ang link</button>
-        </div>
-      </div>`;
-    wrap.querySelector('.modal-qr').appendChild(canvas);
-    const close = () => wrap.remove();
-    wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
-    wrap.querySelector('.modal-close').onclick = close;
-    wrap.querySelector('[data-act=dl]').onclick = () => canvas.toBlob(b => downloadBlob(b, `padalaph-${username}-qr.png`), 'image/png');
-    wrap.querySelector('[data-act=share]').onclick = () => shareLink(url, displayName || username);
-    document.addEventListener('keydown', function onKey(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onKey); } });
-    document.body.appendChild(wrap);
+    canvas.style.width = '100%'; canvas.style.height = 'auto'; canvas.style.borderRadius = '16px';
+    const s = openSheet('Your page QR', `
+      <p style="color:var(--ink-2);margin:-8px 0 14px">Print it, post it, or put it on your counter. It always opens ${esc(url.replace(/^https?:\/\//, ''))}.</p>
+      <div style="background:#fff;border-radius:20px;padding:10px;border:1px solid var(--line);max-width:340px;margin:0 auto 16px" id="pqr"></div>
+      <div style="display:flex;gap:10px"><button class="btn block" data-a="dl">${ICONS.download} Save QR</button><button class="btn quiet block" data-a="share">${ICONS.share} Share link</button></div>`);
+    s.el.querySelector('#pqr').appendChild(canvas);
+    s.el.querySelector('[data-a=dl]').onclick = () => canvas.toBlob(b => saveBlob(b, `padalaph-${username}.png`), 'image/png');
+    s.el.querySelector('[data-a=share]').onclick = () => shareLink(url, displayName || username);
   }
 
   window.P = {
-    sb, BUCKET, PROVIDERS, esc, publicUrl, pageUrl, initials, safeHref, toast,
+    sb, BUCKET, PROVIDERS, prov, providerOptions, esc, publicUrl, pageUrl, qrUrl, initials, safeHref, ICONS, toast,
     qrCanvas, loadImage, decodeQrFromImage, parseEmv, guessFromPayload, prepareImage,
-    downloadUrl, downloadBlob, copyText, shareLink, showPageQrModal
+    downloadUrl, saveBlob, copyText, shareLink, slugify, openSheet, showMode, showPageQr
   };
 })();

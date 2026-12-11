@@ -1,6 +1,6 @@
 # PadalaPH
 
-One link for all your payment QRs and links: `padalaph.net/<username>`.
+All your QRs in one place: a wallet you open in one tap, plus a public page at `padalaph.net/<username>`. See ROADMAP.md.
 
 Users sign up, claim a username, upload their GCash / Maya / bank QR Ph codes
 (the dashboard reads each QR to check it works and pre-fills the provider and
