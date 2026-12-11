@@ -21,11 +21,12 @@
 
 ## Next: v2.1 (next 2 weeks)
 
-1. **Printable counter stand**: one tap to download a print-ready A6 PDF of your page QR, styled like the acrylic "Scan to pay" stands every sari-sari store has
-2. **Page stats for users**: "Your page was viewed 23 times, your GCash QR saved 6 times this week", the reason to keep coming back
-3. **Drag to reorder** QRs and links (replacing the move buttons)
-4. **Custom OG image per page**: link previews in Messenger and Viber show the person's name and QR count, not a generic card
-5. **Google sign-in** so people can skip passwords (needs a Google OAuth client set up by the owner)
+1. **Smart crop**: most uploads are full-phone screenshots (status bar, app chrome). Auto-crop cards to the QR plus name for a clean grid, keep the original for Show mode
+2. **Printable counter stand**: one tap to download a print-ready A6 PDF of your page QR, styled like the acrylic "Scan to pay" stands every sari-sari store has
+3. **Page stats for users**: "Your page was viewed 23 times, your GCash QR saved 6 times this week", the reason to keep coming back
+4. **Drag to reorder** QRs and links (replacing the move buttons)
+5. **Custom OG image per page**: link previews in Messenger and Viber show the person's name and QR count, not a generic card
+6. **Google sign-in** so people can skip passwords (needs a Google OAuth client set up by the owner)
 
 ## Later: v3 bets
 
