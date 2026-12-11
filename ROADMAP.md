@@ -19,14 +19,20 @@
 - Save to Photos via the phone share sheet
 - PostHog analytics, Sentry errors, Resend transactional email
 
-## Next: v2.1 (next 2 weeks)
+## Shipped: v2.1 (Dec 2026)
 
-1. **Smart crop**: most uploads are full-phone screenshots (status bar, app chrome). Auto-crop cards to the QR plus name for a clean grid, keep the original for Show mode
-2. **Printable counter stand**: one tap to download a print-ready A6 PDF of your page QR, styled like the acrylic "Scan to pay" stands every sari-sari store has
-3. **Page stats for users**: "Your page was viewed 23 times, your GCash QR saved 6 times this week", the reason to keep coming back
-4. **Drag to reorder** QRs and links (replacing the move buttons)
-5. **Custom OG image per page**: link previews in Messenger and Viber show the person's name and QR count, not a generic card
-6. **Google sign-in** so people can skip passwords (needs a Google OAuth client set up by the owner)
+- **Smart crop**: cards and Show mode use a tidy square around the QR; the original screenshot is kept for saving
+- **Link previews**: padalaph.net/<name> links show the person's name and QR types in Messenger, Viber and Facebook (server-rendered by `api/page.js`); pages also load faster with inlined data
+- **Page stats**: weekly visits, QR opens and saves in the wallet, plus per-QR use counts
+- **Printable "Scan to pay" sign** (A6) from any QR or from the page QR
+
+## Next: v2.2
+
+1. **Onboarding nudge**: after the first QR, prompt to share the link (WhatsApp/Messenger/Viber share targets) and to add to home screen
+2. **Per-person share images**: generate an OG image with the person's name and their actual QR types (needs an image function)
+3. **Drag to reorder** QRs and links (replacing the move buttons)
+4. **Google sign-in** so people can skip passwords (needs a Google OAuth client set up by the owner)
+5. **Weekly email digest** via Resend: "Your page had 23 visits this week" (opt-in)
 
 ## Later: v3 bets
 
