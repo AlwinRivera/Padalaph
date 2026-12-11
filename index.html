@@ -119,6 +119,7 @@
 <script src="/assets/vendor/supabase.js"></script>
 <script src="/assets/vendor/qrcode.js"></script>
 <script src="/assets/config.js"></script>
+<script src="/assets/telemetry.js"></script>
 <script src="/assets/common.js"></script>
 <script>
   // decorative sample QRs in the phone mock
@@ -131,6 +132,7 @@
   ci.oninput = () => { ci.value = ci.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); };
   document.getElementById('claimForm').onsubmit = (e) => {
     e.preventDefault();
+    T.track('claim_started', { has_username: !!ci.value });
     location.href = '/app' + (ci.value ? '?claim=' + encodeURIComponent(ci.value) : '');
   };
 

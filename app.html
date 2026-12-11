@@ -60,6 +60,7 @@
 <script src="/assets/vendor/qrcode.js"></script>
 <script src="/assets/vendor/jsQR.js"></script>
 <script src="/assets/config.js"></script>
+<script src="/assets/telemetry.js"></script>
 <script src="/assets/common.js"></script>
 <script>
 (function () {
@@ -118,16 +119,18 @@
         if (mode === 'signup') {
           const { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: redirect } });
           if (error) throw error;
+          T.track('signed_up', { needs_confirm: !data.session });
           if (!data.session) msg(m, 'Halos tapos na! May confirmation link kaming pinadala sa ' + email + '. I-click iyon para ituloy.', 'ok');
         } else if (mode === 'signin') {
           const { error } = await sb.auth.signInWithPassword({ email, password: pw });
           if (error) throw error;
+          T.track('signed_in');
         } else {
           const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app' });
           if (error) throw error;
           msg(m, 'Pinadala na ang reset link sa ' + email + '.', 'ok');
         }
-      } catch (err) { msg(m, friendly(err)); }
+      } catch (err) { T.track('auth_error', { mode, reason: friendly(err) }); msg(m, friendly(err)); }
       btn.disabled = false;
     };
   }
@@ -168,7 +171,7 @@
       const { data, error } = await sb.from('profiles').insert({ id: user.id, username: un.value, display_name: document.getElementById('dn').value.trim() || null }).select().single();
       btn.disabled = false;
       if (error) return msg(document.getElementById('clMsg'), friendly(error));
-      profile = data; history.replaceState(null, '', '/app'); renderEditor();
+      profile = data; T.track('page_claimed', { from_landing: !!claimHint }); history.replaceState(null, '', '/app'); renderEditor();
     };
   }
 
@@ -269,8 +272,8 @@
 
     paintHeader(); paintProfile(); paintQrs(); paintLinks();
     wireQrForm(); wireLinkForm(); wireProfile();
-    document.getElementById('copyBtn').onclick = () => P.copyText(P.pageUrl(profile.username));
-    document.getElementById('qrBtn').onclick = () => P.showPageQrModal(profile.username, profile.display_name);
+    document.getElementById('copyBtn').onclick = () => { T.track('page_link_copied', { from: 'dashboard' }); P.copyText(P.pageUrl(profile.username)); };
+    document.getElementById('qrBtn').onclick = () => { T.track('page_qr_opened', { from: 'dashboard' }); P.showPageQrModal(profile.username, profile.display_name); };
     document.getElementById('delAcct').onclick = deletePage;
   }
 
@@ -401,6 +404,7 @@
           if (!lbl.value && g.provider) lbl.value = PROVIDERS[g.provider].name;
         } else {
           detect.className = 'detect warn';
+          T.track('qr_unreadable');
           detect.textContent = '⚠ Hindi mabasa ang QR. Puwede pa ring i-upload, pero siguraduhing malinaw ito.';
         }
       } catch (err) {
@@ -448,12 +452,14 @@
           const { data, error } = await sb.from('qr_codes').insert(fields).select().single();
           if (error) throw error;
           qrs.push(data);
+          T.track('qr_added', { provider: data.provider, readable: !!pendingPayload, qr_count: qrs.length });
           toast('Naidagdag ang QR');
         }
         uploadedPath = null;
         paintQrs(); resetQrForm();
       } catch (err) {
         if (uploadedPath) sb.storage.from(P.BUCKET).remove([uploadedPath]);
+        T.error(err, { where: 'qr_save' });
         msg(m, friendly(err));
       }
       btn.disabled = false;
@@ -500,6 +506,7 @@
         btn.disabled = false;
         if (error) return msg(m, friendly(error));
         links.push(data);
+        T.track('link_added', { link_count: links.length });
       }
       paintLinks(); resetLinkForm(); toast('Na-save ang link');
     };
@@ -516,6 +523,7 @@
       if (fields.username !== profile.username && !confirm(`Palitan ang link mo sa padalaph.net/${fields.username}? Hindi na gagana ang luma.`)) return;
       const { data, error } = await sb.from('profiles').update(fields).eq('id', user.id).select().single();
       if (error) return msg(m, friendly(error));
+      if (fields.username !== profile.username) T.track('username_changed');
       profile = data; msg(m, ''); paintHeader(); paintProfile(); toast('Na-save ang profile');
     };
     document.getElementById('avFile').onchange = async (e) => {
@@ -548,17 +556,18 @@
     if (files && files.length) await sb.storage.from(P.BUCKET).remove(files.map(f => `${user.id}/${f.name}`));
     const { error } = await sb.from('profiles').delete().eq('id', user.id);
     if (error) return toast(friendly(error));
-    profile = null; toast('Nabura na ang page mo'); renderClaim();
+    T.track('page_deleted'); profile = null; toast('Nabura na ang page mo'); renderClaim();
   }
 
-  signOutBtn.onclick = async () => { await sb.auth.signOut(); };
+  signOutBtn.onclick = async () => { T.track('signed_out'); await sb.auth.signOut(); T.reset(); };
 
   // ---------------- Boot ----------------
   async function boot() {
     const { data: { session } } = await sb.auth.getSession();
     user = session?.user || null;
     if (recovering) return renderNewPassword();
-    if (!user) return renderAuth(claimHint ? 'signup' : 'signup');
+    if (!user) return renderAuth('signup');
+    T.identify(user.id);
     const { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
     if (error) { view.innerHTML = `<div class="wrap"><div class="msg err">${esc(friendly(error))}</div></div>`; return; }
     profile = data;

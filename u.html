@@ -59,6 +59,7 @@
 <script src="/assets/vendor/supabase.js"></script>
 <script src="/assets/vendor/qrcode.js"></script>
 <script src="/assets/config.js"></script>
+<script src="/assets/telemetry.js"></script>
 <script src="/assets/common.js"></script>
 <script>
 (async function () {
@@ -70,6 +71,7 @@
   if (username === 'u' || username === 'u.html') username = (qs.get('u') || '').toLowerCase();
 
   function notFound() {
+    T.track('profile_not_found');
     document.title = 'Walang page — PadalaPH';
     root.innerHTML = `<div class="nf">
       <h1>Walang page na “${esc(username || '?')}”</h1>
@@ -134,14 +136,17 @@
     ${(!qrs || !qrs.length) && (!links || !links.length) ? `<p class="empty">Wala pang laman ang page na ito.</p>` : ''}
   `;
   document.getElementById('foot').hidden = false;
+  T.track('profile_viewed', { username: profile.username, qr_count: (qrs || []).length, link_count: (links || []).length });
 
   const fileName = q => `${profile.username}-${(q.label || 'qr').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.${(q.image_path.split('.').pop() || 'png')}`;
 
   root.addEventListener('click', e => {
     const s = e.target.closest('[data-save]');
-    if (s) { const q = qrs[+s.dataset.save]; P.downloadUrl(publicUrl(q.image_path), fileName(q)); return; }
+    if (s) { const q = qrs[+s.dataset.save]; T.track('qr_saved', { username: profile.username, provider: q.provider, from: 'card' }); P.downloadUrl(publicUrl(q.image_path), fileName(q)); return; }
     const v = e.target.closest('[data-view]');
-    if (v) openViewer(qrs[+v.dataset.view]);
+    if (v) { T.track('qr_enlarged', { username: profile.username, provider: qrs[+v.dataset.view].provider }); openViewer(qrs[+v.dataset.view]); return; }
+    const l = e.target.closest('.link-btn');
+    if (l) T.track('link_clicked', { username: profile.username });
   });
 
   function openViewer(q) {
@@ -152,14 +157,14 @@
       <div class="v-actions"><button class="btn" data-a="save">I-save sa phone</button><button class="btn ghost" data-a="close">Isara</button></div>`;
     el.addEventListener('click', e => {
       const a = e.target.closest('[data-a]');
-      if (a && a.dataset.a === 'save') P.downloadUrl(publicUrl(q.image_path), fileName(q));
+      if (a && a.dataset.a === 'save') T.track('qr_saved', { username: profile.username, provider: q.provider, from: 'viewer' }), P.downloadUrl(publicUrl(q.image_path), fileName(q));
       else if (!a || a.dataset.a === 'close') { if (e.target.tagName !== 'IMG') el.remove(); }
     });
     document.body.appendChild(el);
   }
 
-  document.getElementById('shareBtn').onclick = () => P.shareLink(P.pageUrl(profile.username), name);
-  document.getElementById('pageQrBtn').onclick = () => P.showPageQrModal(profile.username, profile.display_name);
+  document.getElementById('shareBtn').onclick = () => T.track('page_shared', { username: profile.username }) || P.shareLink(P.pageUrl(profile.username), name);
+  document.getElementById('pageQrBtn').onclick = () => T.track('page_qr_opened', { username: profile.username, from: 'profile' }) || P.showPageQrModal(profile.username, profile.display_name);
 })();
 </script>
 </body>
