@@ -6,6 +6,6 @@ window.PADALA_CONFIG = {
   // Sentry project padalaph/padalaph-web (public DSN key; safe in the browser)
   sentryLoaderUrl: 'https://js.sentry-cdn.com/7c5c935255f97c7b9ab3b1671302a61b.min.js',
   // PostHog project API key (public; write-only for events)
-  posthogKey: '',
+  posthogKey: 'phc_t4SPb5T2rmb8iquv3w5DvkFgPRvqdUgb83icmpUrkDEu',
   posthogHost: 'https://us.i.posthog.com'
 };
