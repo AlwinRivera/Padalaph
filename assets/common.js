@@ -273,12 +273,18 @@
     const paint = () => {
       dots.forEach((d, i) => d.classList.toggle('on', i === idx));
       count.textContent = items.length > 1 ? `${idx + 1} of ${items.length}` : '';
-      if (opts.onView) opts.onView(items[idx], idx);
+      if (opts.onView && items[idx]) opts.onView(items[idx], idx);
     };
     const go = (i, smooth = true) => { idx = Math.max(0, Math.min(items.length - 1, i)); track.scrollTo({ left: idx * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); paint(); };
     requestAnimationFrame(() => go(opts.start || 0, false));
-    let t; track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(track.scrollLeft / track.clientWidth); if (i !== idx) { idx = i; paint(); } }, 60); });
+    let t; track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => {
+      // The viewer may have closed (width 0) or the browser may report a fractional scroll; ignore anything out of range.
+      if (!el.isConnected || !track.clientWidth) return;
+      const i = Math.max(0, Math.min(items.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+      if (i !== idx) { idx = i; paint(); }
+    }, 60); });
     const close = () => {
+      clearTimeout(t);
       el.remove(); document.documentElement.style.overflow = '';
       document.removeEventListener('keydown', onKey);
       try { wake && wake.release(); } catch { }
