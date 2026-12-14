@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
   if (!/^[a-z0-9_]{3,30}$/.test(username)) { res.statusCode = 404; return res.end(html); }
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 2500);
+  const timer = setTimeout(() => ctrl.abort(), 5000);
   try {
     const profiles = await rest(`profiles?username=eq.${username}&select=id,username,display_name,bio,avatar_path`, ctrl.signal);
     const profile = profiles[0];
