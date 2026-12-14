@@ -125,6 +125,7 @@
     if (/User already registered/i.test(m)) return 'That email already has an account. Log in instead.';
     if (/Password should be/i.test(m)) return 'Use at least 6 characters for your password.';
     if (/rate limit/i.test(m)) return 'Too many tries. Wait a few minutes and try again.';
+    if (/sending confirmation email|sending.*email/i.test(m)) return 'We couldn\u2019t send your confirmation email just now. Try again in a minute.';
     if (/Failed to fetch|NetworkError|network/i.test(m)) return 'No connection. Check your signal and try again.';
     if (/check constraint|violates check/i.test(m)) return 'Something in the form isn’t allowed. Check each field.';
     return m || 'Something went wrong. Try again.';
@@ -157,6 +158,19 @@
       </p></div></div>`;
     view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderAuth(b.dataset.mode));
     const m = document.getElementById('authMsg');
+    const showResend = (email) => {
+      let b = document.getElementById('resendBtn');
+      if (!b) { b = document.createElement('button'); b.id = 'resendBtn'; b.type = 'button'; b.className = 'btn quiet block'; b.style.marginTop = '10px'; document.getElementById('authForm').after(b); }
+      b.textContent = 'Resend confirmation email'; b.disabled = false;
+      b.onclick = async () => {
+        b.disabled = true;
+        const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin + '/app' + (claimHint ? '?claim=' + claimHint : '') } });
+        T.track('confirmation_resent', { ok: !error });
+        if (error) { note(m, friendly(error)); b.disabled = false; return; }
+        b.textContent = 'Sent again. Give it a minute.';
+        setTimeout(() => { b.textContent = 'Resend confirmation email'; b.disabled = false; }, 60000);
+      };
+    };
     document.getElementById('authForm').onsubmit = async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; note(m, '');
@@ -167,9 +181,13 @@
           const { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + '/app' + (claimHint ? '?claim=' + claimHint : '') } });
           if (error) throw error;
           T.track('signed_up', { needs_confirm: !data.session });
-          if (!data.session) note(m, `Check ${email} for a confirmation link. Open it on this phone to continue.`, 'ok');
+          if (!data.session) {
+            note(m, `We sent a confirmation link to ${email}. Open it on this phone to continue. Not there? Check Spam or Promotions.`, 'ok');
+            showResend(email);
+          }
         } else if (mode === 'signin') {
           const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+          if (error && /Email not confirmed/i.test(error.message || '')) showResend(email);
           if (error) throw error;
           T.track('signed_in');
         } else {
