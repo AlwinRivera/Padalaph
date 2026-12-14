@@ -9,5 +9,5 @@ window.PADALA_CONFIG = {
   posthogKey: 'phc_t4SPb5T2rmb8iquv3w5DvkFgPRvqdUgb83icmpUrkDEu',
   posthogHost: 'https://us.i.posthog.com',
   // Turn on once each provider is enabled in Supabase (Authentication > Sign In / Providers)
-  auth: { facebook: false, google: false }
+  auth: { facebook: false, google: true }
 };
