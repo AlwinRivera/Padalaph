@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Confirm your new email</title></head>
+<body style="margin:0;padding:0;background:#F3F4F8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F4F8;">
+<tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:24px;">
+    <tr><td style="padding:28px 32px 0 32px;">
+      <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+        <td style="width:28px;height:28px;background:#15172A;border-radius:8px;" align="center" valign="middle">
+          <table role="presentation" cellpadding="0" cellspacing="3" style="margin:4px;"><tr><td style="width:7px;height:7px;background:#FFFFFF;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td><td style="width:7px;height:7px;background:#FFFFFF;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td></tr><tr><td style="width:7px;height:7px;background:#FFFFFF;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td><td style="width:7px;height:7px;background:#FFC933;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td></tr></table>
+        </td>
+        <td style="padding-left:10px;font-family:Arial,Helvetica,sans-serif;font-size:19px;font-weight:800;color:#15172A;letter-spacing:-0.4px;">PadalaPH</td>
+      </tr></table>
+    </td></tr>
+    <tr><td style="padding:28px 32px 0 32px;font-family:Arial,Helvetica,sans-serif;">
+      <h1 style="margin:0 0 12px 0;font-size:28px;line-height:1.15;font-weight:800;color:#15172A;letter-spacing:-0.6px;">Confirm your new email</h1>
+      <p style="margin:0;font-size:16px;line-height:1.55;color:#4A4D63;">Tap the button to confirm {{ .NewEmail }} as the email for your PadalaPH account.</p>
+    </td></tr>
+    <tr><td style="padding:24px 32px 8px 32px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td align="center" bgcolor="#2B44FF" style="border-radius:999px;">
+        <a href="{{ .ConfirmationURL }}" style="display:block;padding:16px 24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:999px;">Confirm new email</a>
+      </td></tr></table>
+    </td></tr>
+    <tr><td style="padding:8px 32px 0 32px;font-family:Arial,Helvetica,sans-serif;">
+      <p style="margin:0;font-size:14px;line-height:1.55;color:#4A4D63;">Until you confirm, your account keeps using {{ .Email }}.</p>
+      <p style="margin:16px 0 0 0;font-size:12.5px;line-height:1.5;color:#7C7F95;">Button not working? Copy this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#2B44FF;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+    </td></tr>
+    <tr><td style="padding:28px 32px 28px 32px;font-family:Arial,Helvetica,sans-serif;">
+      <div style="border-top:1px solid #E3E4EC;padding-top:16px;font-size:12.5px;line-height:1.5;color:#7C7F95;">If you didn’t ask for this change, ignore this email and nothing changes.<br>PadalaPH: all your QRs in one link. <a href="https://padalaph.net" style="color:#7C7F95;">padalaph.net</a></div>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
