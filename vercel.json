@@ -11,6 +11,14 @@
       "destination": "/u"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy"
+    },
+    {
+      "source": "/terms",
+      "destination": "/privacy"
+    },
+    {
       "source": "/:username([A-Za-z0-9_]{3,30})",
       "destination": "/api/page?u=:username"
     }

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Privacy and terms — PadalaPH</title>
+<meta name="description" content="How PadalaPH handles your data, how to delete your account, and the terms for using PadalaPH." />
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/style.css" />
+<style>
+  .doc { max-width: 720px; margin: 0 auto; padding: 24px 20px 60px; }
+  .doc h1 { font-family: var(--display); font-weight: 800; font-size: clamp(34px, 6vw, 48px); letter-spacing: -0.035em; line-height: 1.05; margin: 12px 0 8px; }
+  .doc .updated { color: var(--ink-3); font-size: 14px; margin-bottom: 28px; }
+  .doc h2 { font-family: var(--display); font-weight: 800; font-size: 24px; letter-spacing: -0.4px; margin: 34px 0 10px; scroll-margin-top: 80px; }
+  .doc p, .doc li { color: var(--ink-2); font-size: 16px; line-height: 1.65; }
+  .doc p + p { margin-top: 10px; }
+  .doc ul, .doc ol { padding-left: 22px; margin: 8px 0; }
+  .doc li + li { margin-top: 6px; }
+  .doc strong { color: var(--ink); }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .toc a { padding: 8px 14px; border-radius: 99px; background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a href="/" class="mark" aria-label="PadalaPH home"><span class="mark-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>PadalaPH</a>
+  <div class="right"><a href="/app" class="btn ink sm">Open my QRs</a></div>
+</header>
+<main class="doc">
+  <h1>Privacy and terms</h1>
+  <p class="updated">Last updated December 14, 2026</p>
+  <nav class="toc" aria-label="On this page">
+    <a href="#privacy">Privacy policy</a><a href="#delete">Delete your data</a><a href="#terms">Terms of use</a><a href="#contact">Contact</a>
+  </nav>
+
+  <h2 id="privacy">Privacy policy</h2>
+  <p>PadalaPH lets you keep your QR codes (GCash, Maya, bank, Wi‑Fi, social and others) in one place and share them on a public page at padalaph.net/yourname. This policy explains what we collect and why. PadalaPH is run by Alwin Rivera from Cebu, Philippines.</p>
+
+  <p><strong>What we collect</strong></p>
+  <ul>
+    <li><strong>Account details:</strong> your email address. If you sign in with Facebook or Google, we receive your name, email address and profile photo from them. We never receive your Facebook or Google password.</li>
+    <li><strong>What you add:</strong> your username, display name, bio, profile photo, links, and the QR images you upload with their labels and account names.</li>
+    <li><strong>The contents of your QR codes:</strong> when you upload a QR, your browser reads it so we can label it (for example "GCash") and fill in the account name. We store what the QR contains so the app works. For payment QRs this is the same information anyone gets by scanning it.</li>
+    <li><strong>Usage:</strong> pages visited, buttons used and errors, collected with PostHog and Sentry to see what works and fix bugs. We don't sell this data or use it for ads.</li>
+    <li><strong>Page stats:</strong> when someone visits your page or opens or saves one of your QRs, we record that event so you can see your weekly stats. We don't record who the visitor is.</li>
+  </ul>
+
+  <p><strong>What is public</strong></p>
+  <ul>
+    <li>Your page and every QR you leave as public can be seen by anyone with your link. Only upload what you're comfortable sharing.</li>
+    <li>QRs you mark as private are shown only to you when you're logged in.</li>
+  </ul>
+
+  <p><strong>Money</strong></p>
+  <p>PadalaPH never handles payments. When someone scans your QR, the payment goes directly through GCash, Maya, your bank or another provider, under their own terms.</p>
+
+  <p><strong>Who processes your data</strong></p>
+  <ul>
+    <li>Supabase (database, sign-in and file storage, Singapore region)</li>
+    <li>Vercel (website hosting)</li>
+    <li>Resend (sign-up and password emails)</li>
+    <li>PostHog and Sentry (usage analytics and error reports)</li>
+    <li>Facebook and Google, only if you choose to sign in with them</li>
+  </ul>
+  <p>We share data with these services only to run PadalaPH. We don't sell your personal data.</p>
+
+  <p><strong>Your rights</strong></p>
+  <p>Under the Philippine Data Privacy Act of 2012, you can ask to see, correct or delete your personal data. Most of it you can edit yourself in the app; for anything else, email us (see Contact).</p>
+
+  <h2 id="delete">Delete your data</h2>
+  <p>You can delete your page and everything on it at any time:</p>
+  <ol>
+    <li>Log in at <a href="/app">padalaph.net/app</a>.</li>
+    <li>Open the <strong>Profile</strong> tab.</li>
+    <li>Tap <strong>Delete my page</strong> and confirm. Your page, QR images, links and stats are deleted right away.</li>
+  </ol>
+  <p>To also delete your login (including one created with Facebook or Google), email <a href="mailto:aimrivera@gmail.com?subject=Delete%20my%20PadalaPH%20account">aimrivera@gmail.com</a> from the email on your account with the subject "Delete my PadalaPH account". We'll remove it within 7 days and reply to confirm. If you signed in with Facebook, you can also remove PadalaPH in Facebook under Settings, then Apps and websites.</p>
+
+  <h2 id="terms">Terms of use</h2>
+  <ul>
+    <li><strong>Only upload your own QRs</strong>, or ones you're allowed to share. Don't impersonate anyone or use PadalaPH to collect money under someone else's name.</li>
+    <li><strong>No scams or illegal content.</strong> We may remove pages or accounts that mislead people, break the law or abuse the service.</li>
+    <li><strong>Check before you pay.</strong> PadalaPH shows QRs that users upload. We can't guarantee a QR belongs to the person whose page it's on. Confirm the name shown in your payment app before sending money.</li>
+    <li><strong>Usernames</strong> are first come, first served. We may reclaim names that impersonate a person or brand, or that sit unused.</li>
+    <li><strong>The service is provided as is.</strong> We work to keep it running, but we're not liable for losses from downtime, mistakes in QRs you upload, or payments made through other apps.</li>
+    <li>We may update these terms. If the change matters, we'll say so on the site.</li>
+  </ul>
+
+  <h2 id="contact">Contact</h2>
+  <p>Questions, reports of a scam page, or data requests: <a href="mailto:aimrivera@gmail.com">aimrivera@gmail.com</a>.</p>
+</main>
+<footer class="foot"><a href="/">PadalaPH</a>: all your QRs in one link.</footer>
+</body>
+</html>
