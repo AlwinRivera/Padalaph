@@ -46,10 +46,22 @@ module.exports = async (req, res) => {
     const profiles = await rest(`profiles?username=eq.${username}&select=id,username,display_name,bio,avatar_path`, ctrl.signal);
     const profile = profiles[0];
     if (!profile) {
+      // A renamed page keeps working: old names are retired and point at the owner's current name.
+      const hist = await rest(`username_history?username=eq.${username}&select=user_id`, ctrl.signal);
+      if (hist[0] && hist[0].user_id) {
+        const now = await rest(`profiles?id=eq.${hist[0].user_id}&select=username`, ctrl.signal);
+        if (now[0] && now[0].username && now[0].username !== username) {
+          clearTimeout(timer);
+          res.statusCode = 301;
+          res.setHeader('Location', `/${now[0].username}`);
+          res.setHeader('Cache-Control', 'public, s-maxage=300');
+          return res.end();
+        }
+      }
       clearTimeout(timer);
       res.statusCode = 404;
       res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
-      return res.end(html.replace('<title>PadalaPH</title>', `<title>padalaph.net/${esc(username)} is available — PadalaPH</title>`));
+      return res.end(html.replace('<title>PadalaPH</title>', '<title>Page not found — PadalaPH</title>'));
     }
     const [qrs, links] = await Promise.all([
       rest(`qr_codes?user_id=eq.${profile.id}&is_public=eq.true&select=id,user_id,label,provider,account_name,image_path,card_path,is_public,position,created_at&order=position,created_at`, ctrl.signal),

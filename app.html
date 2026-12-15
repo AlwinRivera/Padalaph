@@ -11,9 +11,8 @@
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-wght.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/assets/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/assets/style.css" />
 <style>
   body { background: var(--surface); }
@@ -35,6 +34,10 @@
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
   .legal { font-size: 12.5px; color: var(--ink-3); text-align: center; margin-top: 14px; }
   .legal a { color: var(--ink-2); }
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 70px; }
+  .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: var(--surface); color: var(--ink-2); font-weight: 600; font-size: 13px; padding: 8px 10px; border-radius: 10px; cursor: pointer; min-height: 36px; }
+  .danger-zone { border: 1.5px solid var(--red-soft); }
   .linkish { background: none; border: 0; color: var(--cobalt); cursor: pointer; font-weight: 600; padding: 6px; }
 
   .pagebar { display: flex; align-items: center; gap: 10px; background: var(--paper); border-radius: var(--r-lg); padding: 10px 10px 10px 16px; margin: 6px 0 18px; box-shadow: var(--shadow-card); }
@@ -134,7 +137,8 @@
     if (/Invalid login credentials/i.test(m)) return 'Wrong email or password.';
     if (/Email not confirmed/i.test(m)) return 'Confirm your email first. Check your inbox for the link.';
     if (/User already registered/i.test(m)) return 'That email already has an account. Log in instead.';
-    if (/Password should be/i.test(m)) return 'Use at least 6 characters for your password.';
+    if (/Password should be/i.test(m)) return 'Use at least 8 characters for your password.';
+    if (/should be different from the old/i.test(m)) return 'Choose a password you haven\u2019t used here before.';
     if (/rate limit/i.test(m)) return 'Too many tries. Wait a few minutes and try again.';
     if (/sending confirmation email|sending.*email/i.test(m)) return 'We couldn\u2019t send your confirmation email just now. Try again in a minute.';
     if (/Failed to fetch|NetworkError|network/i.test(m)) return 'No connection. Check your signal and try again.';
@@ -178,7 +182,7 @@
       ${mode !== 'reset' ? socialButtons() : ''}
       <form id="authForm">
         <div class="field"><label for="email">Email</label><input id="email" type="email" required autocomplete="email" inputmode="email"></div>
-        ${mode !== 'reset' ? `<div class="field"><label for="pw">Password</label><input id="pw" type="password" required minlength="6" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></div>` : ''}
+        ${mode !== 'reset' ? `<div class="field"><label for="pw">Password</label><div class="pw-wrap"><input id="pw" type="password" required minlength="${mode === 'signup' ? 8 : 6}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"><button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false">Show</button></div>${mode === 'signup' ? '<span class="hint">At least 8 characters.</span>' : ''}</div>` : ''}
         <button class="btn block" type="submit">${mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Email me a link' : 'Log in'}</button>
       </form>
       <p class="legal">By continuing you agree to the <a href="/terms#terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
@@ -187,6 +191,7 @@
         ${mode === 'reset' ? '<button class="linkish" data-mode="signin">Back to log in</button>' : ''}
       </p></div></div>`;
     view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderAuth(b.dataset.mode));
+    wirePwToggles(view);
     const m = document.getElementById('authMsg');
     view.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async () => {
       const provider = b.dataset.oauth;
@@ -241,16 +246,25 @@
 
   function renderNewPassword() {
     tabsEl.hidden = true;
-    view.innerHTML = `<div class="narrow"><div class="card"><h1 class="h1">Set a new password</h1><p class="sub">Use at least 6 characters.</p>
+    view.innerHTML = `<div class="narrow"><div class="card"><h1 class="h1">Set a new password</h1><p class="sub">Use at least 8 characters.</p>
       <div class="notice" id="npMsg" hidden></div>
-      <form id="npForm"><div class="field"><label for="np">New password</label><input id="np" type="password" minlength="6" required autocomplete="new-password"></div>
+      <form id="npForm"><div class="field"><label for="np">New password</label><div class="pw-wrap"><input id="np" type="password" minlength="8" required autocomplete="new-password"><button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false">Show</button></div><span class="hint">At least 8 characters.</span></div>
       <button class="btn block">Save password</button></form></div></div>`;
+    wirePwToggles(view);
     document.getElementById('npForm').onsubmit = async (e) => {
       e.preventDefault();
       const { error } = await sb.auth.updateUser({ password: document.getElementById('np').value });
       if (error) return note(document.getElementById('npMsg'), friendly(error));
       recovering = false; toast('Password saved'); boot();
     };
+  }
+
+  function wirePwToggles(root) {
+    root.querySelectorAll('.pw-toggle').forEach(t => t.onclick = () => {
+      const inp = t.previousElementSibling, show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password'; t.textContent = show ? 'Hide' : 'Show';
+      t.setAttribute('aria-pressed', String(show)); t.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
   }
 
   // ================= Claim =================
@@ -264,12 +278,23 @@
       <form id="clForm">
         <div class="field"><label for="un">Username</label>
           <label class="prefix"><span>padalaph.net/</span><input id="un" required pattern="[a-z0-9_]{3,30}" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(claimHint)}"></label>
-          <span class="hint">3 to 30 letters, numbers or underscores.</span></div>
+          <span class="hint" aria-live="polite">3 to 30 letters, numbers or underscores.</span></div>
         <div class="field"><label for="dn">Your name</label><input id="dn" maxlength="60" placeholder="Juan Dela Cruz" autocomplete="name" value="${esc((user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '')}"></div>
         <button class="btn block">Claim my link</button>
       </form></div></div>`;
     const un = document.getElementById('un');
-    un.oninput = () => { un.value = un.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); };
+    const hintEl = un.closest('.field').querySelector('.hint');
+    const baseHint = hintEl.textContent;
+    let ckT, ckSeq = 0;
+    const ck = async () => {
+      const n = un.value, seq = ++ckSeq;
+      if (n.length < 3) { hintEl.textContent = baseHint; hintEl.style.color = ''; return; }
+      const st = await P.usernameStatus(n); if (seq !== ckSeq) return;
+      const txt = { available: `padalaph.net/${n} is available.`, taken: `padalaph.net/${n} is taken. Try another.`, reserved: `padalaph.net/${n} isn\u2019t available. Try another.`, invalid: baseHint }[st] || baseHint;
+      hintEl.textContent = txt; hintEl.style.color = st === 'available' ? 'var(--mint)' : (st === 'taken' || st === 'reserved') ? 'var(--red)' : '';
+    };
+    un.oninput = () => { un.value = un.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); clearTimeout(ckT); ckT = setTimeout(ck, 300); };
+    if (un.value) ck();
     document.getElementById('clForm').onsubmit = async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button'); btn.disabled = true;
@@ -391,7 +416,12 @@
   }
 
   // ---------- Add QRs (bulk, with auto-detect review) ----------
-  fileIn.onchange = () => { const files = [...fileIn.files].filter(f => f.type.startsWith('image/')).slice(0, 12); fileIn.value = ''; if (files.length) addFlow(files); };
+  fileIn.onchange = () => {
+    const all = [...fileIn.files].filter(f => f.type.startsWith('image/'));
+    const files = all.slice(0, 12); fileIn.value = '';
+    if (all.length > 12) toast(`Added the first 12 of ${all.length}. Add the rest next.`);
+    if (files.length) addFlow(files);
+  };
 
   async function uploadCard(card) {
     if (!card) return null;
@@ -549,8 +579,18 @@
     $('eSave').onclick = async () => {
       const fields = { provider: $('eProv').value, label: $('eLabel').value.trim() || prov($('eProv').value).name, account_name: $('eAcct').value.trim() || null, is_public: $('ePub').checked };
       $('eSave').disabled = true;
-      let path = null;
+      let path = null, moved = [];
       try {
+        // Going private: give the images new random addresses so any link shared while public stops working.
+        if (q.is_public !== false && !fields.is_public && !newImg) {
+          for (const key of ['image_path', 'card_path']) {
+            const old = q[key]; if (!old) continue;
+            const to = `${user.id}/${key === 'card_path' ? 'card' : 'qr'}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${old.split('.').pop()}`;
+            const cp = await sb.storage.from(P.BUCKET).copy(old, to);
+            if (cp.error) throw cp.error;
+            fields[key] = to; moved.push(old);
+          }
+        }
         if (newImg) {
           path = `${user.id}/qr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${newImg.ext}`;
           const up = await sb.storage.from(P.BUCKET).upload(path, newImg.blob, { contentType: newImg.blob.type, cacheControl: '31536000' });
@@ -561,9 +601,14 @@
         const { data, error } = await sb.from('qr_codes').update(fields).eq('id', q.id).select().single();
         if (error) throw error;
         if (path) sb.storage.from(P.BUCKET).remove([q.image_path, q.card_path].filter(Boolean));
+        if (moved.length) sb.storage.from(P.BUCKET).remove(moved);
         qrs[qrs.indexOf(q)] = data; saveCache(); s.close(); renderWallet(); toast('Saved');
         if (q.is_public !== data.is_public) T.track('qr_visibility_changed', { is_public: data.is_public });
-      } catch (err) { if (path) sb.storage.from(P.BUCKET).remove([path]); note($('eMsg'), friendly(err)); $('eSave').disabled = false; }
+      } catch (err) {
+        const strays = [path, ...(moved.length ? [fields.image_path, fields.card_path] : [])].filter(x => x && !moved.includes(x));
+        if (strays.length) sb.storage.from(P.BUCKET).remove(strays);
+        T.error(err, { where: 'qr_edit_save' }); note($('eMsg'), friendly(err)); $('eSave').disabled = false;
+      }
     };
     $('eDel').onclick = async () => {
       if (!confirm(`Delete "${q.label}"? This can't be undone.`)) return;
@@ -644,7 +689,17 @@
       <section class="panel">
         <h2>Account</h2>
         <p style="color:var(--ink-2);margin-bottom:14px">Logged in as <b>${esc(user.email || '')}</b></p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn quiet" id="soBtn">Log out</button><button class="btn danger" id="delPage">Delete my page</button></div>
+        ${(user.app_metadata && (user.app_metadata.providers || []).includes('email')) ? `<form id="cpForm" style="margin-bottom:14px">
+          <div class="notice" id="cpMsg" hidden></div>
+          <div class="field"><label for="cpNew">New password</label><div class="pw-wrap"><input id="cpNew" type="password" minlength="8" required autocomplete="new-password"><button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false">Show</button></div><span class="hint">At least 8 characters.</span></div>
+          <button class="btn quiet" type="submit">Change password</button>
+        </form>` : ''}
+        <button class="btn quiet" id="soBtn">Log out</button>
+      </section>
+      <section class="panel danger-zone">
+        <h2>Delete</h2>
+        <p style="color:var(--ink-2);margin-bottom:14px">Deleting your page removes your QRs, links and stats. Deleting your account also removes your login. Neither can be undone.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="delPage">Delete my page</button><button class="btn danger" id="delAcct">Delete my account</button></div>
       </section>
     </div>`;
     const paintAv = () => { const av = document.getElementById('avPrev'); av.innerHTML = profile.avatar_path ? `<img src="${esc(publicUrl(profile.avatar_path))}" alt="">` : esc(initials(profile.display_name || profile.username)); document.getElementById('avRemove').hidden = !profile.avatar_path; };
@@ -683,10 +738,33 @@
       profile = data; saveCache(); paintAv();
     };
     document.getElementById('soBtn').onclick = signOut;
+    wirePwToggles(view);
+    const cp = document.getElementById('cpForm');
+    if (cp) cp.onsubmit = async (e) => {
+      e.preventDefault();
+      const cm = document.getElementById('cpMsg');
+      const { error } = await sb.auth.updateUser({ password: document.getElementById('cpNew').value });
+      if (error) return note(cm, friendly(error));
+      cp.reset(); note(cm, 'Password changed.', 'ok'); T.track('password_changed');
+    };
+    const removeAllFiles = async () => {
+      const { data: files, error } = await sb.storage.from(P.BUCKET).list(user.id, { limit: 1000 });
+      if (error) throw error;
+      if (files && files.length) { const r = await sb.storage.from(P.BUCKET).remove(files.map(f => `${user.id}/${f.name}`)); if (r.error) throw r.error; }
+    };
+    document.getElementById('delAcct').onclick = async () => {
+      if (!confirm('Delete your account? Your page, QRs, links, stats and login are removed. This can\u2019t be undone.')) return;
+      try {
+        await removeAllFiles();
+        const { error } = await sb.rpc('delete_my_account');
+        if (error) throw error;
+        T.track('account_deleted'); clearCache(); await sb.auth.signOut(); T.reset();
+        toast('Your account was deleted');
+      } catch (err) { T.error(err, { where: 'delete_account' }); note(m, friendly(err)); }
+    };
     document.getElementById('delPage').onclick = async () => {
       if (!confirm('Delete your page, all your QRs and links? This can’t be undone.')) return;
-      const { data: files } = await sb.storage.from(P.BUCKET).list(user.id, { limit: 1000 });
-      if (files && files.length) await sb.storage.from(P.BUCKET).remove(files.map(f => `${user.id}/${f.name}`));
+      try { await removeAllFiles(); } catch (err) { T.error(err, { where: 'delete_page_files' }); }
       const { error } = await sb.from('profiles').delete().eq('id', user.id);
       if (error) return note(m, friendly(error));
       T.track('page_deleted'); profile = null; qrs = []; links = []; clearCache(); toast('Your page was deleted'); renderClaim();

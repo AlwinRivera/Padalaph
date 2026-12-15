@@ -12,10 +12,19 @@
     maya:      { name: 'Maya',       color: '#00A859', group: 'Payments' },
     gotyme:    { name: 'GoTyme',     color: '#00A39A', group: 'Payments' },
     seabank:   { name: 'SeaBank',    color: '#F37021', group: 'Payments' },
+    maribank:  { name: 'MariBank',   color: '#EE5A24', group: 'Payments' },
     shopeepay: { name: 'ShopeePay',  color: '#EE4D2D', group: 'Payments' },
     bpi:       { name: 'BPI',        color: '#B11116', group: 'Payments' },
     bdo:       { name: 'BDO',        color: '#0033A0', group: 'Payments' },
     unionbank: { name: 'UnionBank',  color: '#E46C0A', group: 'Payments' },
+    metrobank: { name: 'Metrobank',  color: '#1C3F94', group: 'Payments' },
+    landbank:  { name: 'Landbank',   color: '#00733D', group: 'Payments' },
+    pnb:       { name: 'PNB',        color: '#0B3D91', group: 'Payments' },
+    securitybank: { name: 'Security Bank', color: '#0067B1', group: 'Payments' },
+    rcbc:      { name: 'RCBC',       color: '#0055A5', group: 'Payments' },
+    chinabank: { name: 'Chinabank',  color: '#C8102E', group: 'Payments' },
+    eastwest:  { name: 'EastWest',   color: '#6B2C91', group: 'Payments' },
+    psbank:    { name: 'PSBank',     color: '#00508F', group: 'Payments' },
     bank:      { name: 'Bank / QR Ph', color: '#334155', group: 'Payments' },
     paypal:    { name: 'PayPal',     color: '#003087', group: 'Payments' },
     facebook:  { name: 'Facebook',   color: '#1877F2', group: 'Socials' },
@@ -154,7 +163,10 @@
     const emv = parseEmv(payload);
     if (emv) {
       res.isQrPh = true;
-      const banks = [['GXCHPH', 'gcash'], ['PAPHPH', 'maya'], ['GOTYPH', 'gotyme'], ['SEABPH', 'seabank'], ['BOPIPH', 'bpi'], ['BNORPH', 'bdo'], ['UBPHPH', 'unionbank'], ['SHOPEE', 'shopeepay']];
+      // Acquirer codes found inside QR Ph payloads (mostly the bank's SWIFT/BIC).
+      const banks = [['GXCHPH', 'gcash'], ['PAPHPH', 'maya'], ['GOTYPH', 'gotyme'], ['SEABPH', 'seabank'], ['LAUIPH', 'maribank'],
+        ['BOPIPH', 'bpi'], ['BNORPH', 'bdo'], ['UBPHPH', 'unionbank'], ['MBTCPH', 'metrobank'], ['TLBPPH', 'landbank'], ['PNBMPH', 'pnb'],
+        ['SETCPH', 'securitybank'], ['RCBCPH', 'rcbc'], ['CHBKPH', 'chinabank'], ['EWBCPH', 'eastwest'], ['PHSBPH', 'psbank'], ['SHOPEE', 'shopeepay']];
       res.provider = (banks.find(([code]) => up.includes(code)) || [null, 'bank'])[1];
       if (emv['59']) res.accountName = emv['59'].trim();
       res.label = prov(res.provider).name;
@@ -358,8 +370,13 @@
     };
   }
 
+  // 'available' | 'taken' | 'reserved' | 'invalid' | 'error'
+  async function usernameStatus(name) {
+    try { const { data, error } = await sb.rpc('username_status', { name }); return error ? 'error' : data; } catch { return 'error'; }
+  }
+
   window.P = {
-    sb, BUCKET, PROVIDERS, prov, providerOptions, esc, publicUrl, pageUrl, qrUrl, initials, safeHref, ICONS, toast,
+    sb, BUCKET, usernameStatus, PROVIDERS, prov, providerOptions, esc, publicUrl, pageUrl, qrUrl, initials, safeHref, ICONS, toast,
     qrCanvas, makeSign, loadImage, scanQr, cropCard, cardUrl, decodeQrFromImage, parseEmv, guessFromPayload, prepareImage,
     downloadUrl, saveBlob, copyText, shareLink, slugify, openSheet, showMode, showPageQr
   };

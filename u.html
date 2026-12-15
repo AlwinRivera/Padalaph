@@ -8,12 +8,12 @@
 <meta property="og:title" content="PadalaPH" />
 <meta property="og:description" content="Scan or save my QR codes: GCash, Maya, bank and more." />
 <meta property="og:type" content="profile" />
-<meta name="theme-color" content="#FFFFFF" />
+<meta name="theme-color" content="#F3F4F8" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#1B1D2C" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-wght.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/assets/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/assets/style.css" />
 <style>
   body { background: var(--surface); }
@@ -41,6 +41,9 @@
   .made { display: flex; justify-content: center; margin: 34px 0 10px; }
   .made a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 99px; background: var(--paper); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
   .made .mark-glyph { width: 20px; height: 20px; padding: 3px; gap: 2px; border-radius: 6px; }
+  .report { display: flex; justify-content: center; margin: 0 0 24px; }
+  .report a { font-size: 13px; color: var(--ink-3); padding: 10px 12px; }
+  .nf-top { display: flex; justify-content: center; padding: 20px 0 0; }
 </style>
 </head>
 <body>
@@ -60,15 +63,27 @@
   if (username === 'u' || username === 'u.html') username = (qs.get('u') || '').toLowerCase();
 
   const made = `<div class="made"><a href="/?ref=page">Make your own free QR page <span class="mark-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span></a></div>`;
+  const reportLink = (u) => `<div class="report"><a href="mailto:aimrivera@gmail.com?subject=${encodeURIComponent('Report: padalaph.net/' + u)}&body=${encodeURIComponent('Page: https://padalaph.net/' + u + '\n\nWhat looks wrong (scam, fake name, someone else\u2019s QR):\n')}">Report this page</a></div>`;
 
-  function notFound() {
-    T.track('profile_not_found');
-    document.title = 'Page not found — PadalaPH';
-    root.innerHTML = `<div class="nf">
-      <h1>padalaph.net/${esc(username || '…')} is still available</h1>
-      <p>Nobody has claimed this link yet. It could be yours.</p>
-      <a class="btn" href="/app${username ? '?claim=' + encodeURIComponent(username) : ''}">Claim this link</a>
-    </div>`;
+  async function notFound() {
+    const st = /^[a-z0-9_]{3,30}$/.test(username) ? await P.usernameStatus(username) : 'invalid';
+    T.track('profile_not_found', { status: st });
+    const top = `<div class="nf-top"><a href="/" class="mark" aria-label="PadalaPH home"><span class="mark-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>PadalaPH</a></div>`;
+    if (st === 'available' || st === 'error') {
+      document.title = `padalaph.net/${username} is available — PadalaPH`;
+      root.innerHTML = `${top}<div class="nf">
+        <h1>padalaph.net/${esc(username)} is still available</h1>
+        <p>Nobody has claimed this link yet. It could be yours.</p>
+        <a class="btn" href="/app?claim=${encodeURIComponent(username)}">Claim this link</a>
+      </div>`;
+    } else {
+      document.title = 'Page not found — PadalaPH';
+      root.innerHTML = `${top}<div class="nf">
+        <h1>There's no page here</h1>
+        <p>Check the link with the person who sent it.</p>
+        <a class="btn" href="/">Make your own QR page</a>
+      </div>`;
+    }
   }
   if (!/^[a-z0-9_]{3,30}$/.test(username)) return notFound();
 
@@ -117,7 +132,7 @@
       <p class="tip">Tap a QR to make it big. To pay from your phone, save it, then use Upload QR in your GCash, Maya or bank app.</p>` : ''}
     ${links && links.length ? `<h2 class="sec">Links</h2><div class="links">${links.map(l => `<a class="lbtn" href="${esc(safeHref(l.url))}" target="_blank" rel="noopener nofollow ugc">${esc(l.title)}</a>`).join('')}</div>` : ''}
     ${!qrs.length && !(links && links.length) ? `<p class="empty">Nothing here yet.</p>` : ''}
-    ${made}`;
+    ${made}${reportLink(profile.username)}`;
 
   T.track('profile_viewed', { username: profile.username, qr_count: qrs.length, link_count: (links || []).length });
 

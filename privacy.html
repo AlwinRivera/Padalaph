@@ -6,9 +6,8 @@
 <title>Privacy and terms — PadalaPH</title>
 <meta name="description" content="How PadalaPH handles your data, how to delete your account, and the terms for using PadalaPH." />
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-wght.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/assets/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/assets/style.css" />
 <style>
   .doc { max-width: 720px; margin: 0 auto; padding: 24px 20px 60px; }
@@ -31,7 +30,7 @@
 </header>
 <main class="doc">
   <h1>Privacy and terms</h1>
-  <p class="updated">Last updated December 14, 2026</p>
+  <p class="updated">Last updated December 15, 2026</p>
   <nav class="toc" aria-label="On this page">
     <a href="#privacy">Privacy policy</a><a href="#delete">Delete your data</a><a href="#terms">Terms of use</a><a href="#contact">Contact</a>
   </nav>
@@ -41,7 +40,7 @@
 
   <p><strong>What we collect</strong></p>
   <ul>
-    <li><strong>Account details:</strong> your email address. If you sign in with Facebook or Google, we receive your name, email address and profile photo from them. We never receive your Facebook or Google password.</li>
+    <li><strong>Account details:</strong> your email address. If you sign in with Google, we receive your name, email address and profile photo from Google. We never receive your Google password.</li>
     <li><strong>What you add:</strong> your username, display name, bio, profile photo, links, and the QR images you upload with their labels and account names.</li>
     <li><strong>The contents of your QR codes:</strong> when you upload a QR, your browser reads it so we can label it (for example "GCash") and fill in the account name. We store what the QR contains so the app works. For payment QRs this is the same information anyone gets by scanning it.</li>
     <li><strong>Usage:</strong> pages visited, buttons used and errors, collected with PostHog and Sentry to see what works and fix bugs. We don't sell this data or use it for ads.</li>
@@ -63,7 +62,7 @@
     <li>Vercel (website hosting)</li>
     <li>Resend (sign-up and password emails)</li>
     <li>PostHog and Sentry (usage analytics and error reports)</li>
-    <li>Facebook and Google, only if you choose to sign in with them</li>
+    <li>Google, only if you choose to sign in with Google</li>
   </ul>
   <p>We share data with these services only to run PadalaPH. We don't sell your personal data.</p>
 
@@ -77,14 +76,14 @@
     <li>Open the <strong>Profile</strong> tab.</li>
     <li>Tap <strong>Delete my page</strong> and confirm. Your page, QR images, links and stats are deleted right away.</li>
   </ol>
-  <p>To also delete your login (including one created with Facebook or Google), email <a href="mailto:aimrivera@gmail.com?subject=Delete%20my%20PadalaPH%20account">aimrivera@gmail.com</a> from the email on your account with the subject "Delete my PadalaPH account". We'll remove it within 7 days and reply to confirm. If you signed in with Facebook, you can also remove PadalaPH in Facebook under Settings, then Apps and websites.</p>
+  <p>To delete your login too, tap <strong>Delete my account</strong> in the same tab. Your page, QRs, links, stats and login are removed right away. If you can't log in, write to us using the address under <a href="#contact">Contact</a> from the email on your account, and we'll delete it within 7 days. If you signed in with Google, you can also remove PadalaPH from your Google Account under Security, then Third-party apps.</p>
 
   <h2 id="terms">Terms of use</h2>
   <ul>
     <li><strong>Only upload your own QRs</strong>, or ones you're allowed to share. Don't impersonate anyone or use PadalaPH to collect money under someone else's name.</li>
     <li><strong>No scams or illegal content.</strong> We may remove pages or accounts that mislead people, break the law or abuse the service.</li>
     <li><strong>Check before you pay.</strong> PadalaPH shows QRs that users upload. We can't guarantee a QR belongs to the person whose page it's on. Confirm the name shown in your payment app before sending money.</li>
-    <li><strong>Usernames</strong> are first come, first served. We may reclaim names that impersonate a person or brand, or that sit unused.</li>
+    <li><strong>Usernames</strong> are first come, first served. A name you stop using (by renaming or deleting your page) is retired and never given to anyone else, so printed signs can't point to a stranger. Renamed pages redirect to your new name. We may remove names that impersonate a person or brand.</li>
     <li><strong>The service is provided as is.</strong> We work to keep it running, but we're not liable for losses from downtime, mistakes in QRs you upload, or payments made through other apps.</li>
     <li>We may update these terms. If the change matters, we'll say so on the site.</li>
   </ul>

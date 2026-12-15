@@ -9,6 +9,7 @@
 <meta property="og:description" content="GCash, Maya, bank, Wi-Fi and social QRs in one place. Show them in one tap or share one link." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://padalaph.net/" />
+<link rel="canonical" href="https://padalaph.net/" />
 <meta property="og:image" content="https://padalaph.net/assets/og.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -17,9 +18,8 @@
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-wght.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/assets/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/assets/style.css" />
 <style>
   .hero { max-width: 1160px; margin: 0 auto; padding: clamp(28px, 6vw, 72px) clamp(18px, 4vw, 40px) clamp(48px, 7vw, 96px); display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(28px, 5vw, 64px); align-items: center; }
@@ -39,7 +39,7 @@
   .dcard { all: unset; box-sizing: border-box; cursor: pointer; position: absolute; width: clamp(220px, 26vw, 290px); background: #fff; color: #15172A; border-radius: 26px; box-shadow: 0 30px 60px -24px rgba(21,23,42,.45), 0 2px 0 rgba(21,23,42,.05); overflow: hidden; transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .3s; transform-origin: 50% 90%; }
   .dcard:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 4px; }
   .dcard .top { background: var(--pc); color: #fff; padding: 14px 18px 12px; display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-family: var(--body); }
-  .dcard .top small { font-weight: 500; opacity: .85; font-size: 13px; }
+  .dcard .top small { font-weight: 600; font-size: 13px; }
   .dcard canvas { width: 100%; height: auto; display: block; padding: 14px; box-sizing: border-box; image-rendering: pixelated; }
   .dcard .who { padding: 0 18px 16px; font-size: 14px; color: #4A4D63; margin-top: -4px; font-family: var(--body); }
   .deck-hint { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); font-size: 14px; color: var(--ink-3); white-space: nowrap; }
@@ -78,6 +78,10 @@
   .faq details[open] summary::after { content: '–'; }
   .faq p { color: var(--ink-2); margin-top: 10px; }
 
+  .foot-links { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+  .foot-links a { display: inline-block; padding: 10px 12px; }
+  .claim-msg { font-size: 14px; margin-top: 10px; min-height: 1.4em; }
+  .claim-msg.ok { color: var(--mint); } .claim-msg.bad { color: var(--red); }
   .cta { text-align: center; padding: clamp(56px, 8vw, 100px) 20px 20px; }
   .cta h2 { font-family: var(--display); font-weight: 800; font-size: clamp(36px, 6vw, 64px); letter-spacing: -0.04em; line-height: 1; margin-bottom: 24px; text-wrap: balance; }
 </style>
@@ -100,6 +104,7 @@
         <label class="prefix"><span>padalaph.net/</span><input id="claimInput" placeholder="yourname" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Choose your username"></label>
         <button class="btn" type="submit">Claim it</button>
       </form>
+      <p class="claim-msg" id="claimMsg" aria-live="polite"></p>
       <p class="fine">Free. No app to download. Takes about a minute.</p>
     </div>
     <div class="deck" id="deck" aria-label="Example QR cards. Tap to flip through."></div>
@@ -149,7 +154,7 @@
   </section>
 </main>
 
-<footer class="foot">Made in Cebu. PadalaPH doesn't process payments; every QR belongs to its owner.<br><a href="/privacy">Privacy</a> &nbsp; <a href="/terms#terms">Terms</a></footer>
+<footer class="foot">Made in Cebu. PadalaPH doesn't process payments; every QR belongs to its owner.<span class="foot-links"><a href="/privacy">Privacy</a><a href="/terms#terms">Terms</a></span></footer>
 
 <script src="/assets/vendor/supabase.js"></script>
 <script src="/assets/vendor/qrcode.js"></script>
@@ -174,7 +179,7 @@
     b.style.setProperty('--pc', P.prov(c.k).color);
     b.setAttribute('aria-label', `${c.label} QR example. Next card.`);
     b.innerHTML = `<div class="top">${c.label}<small>padalaph.net/juan</small></div><div class="who">${c.who}</div>`;
-    b.insertBefore(P.qrCanvas('https://padalaph.net/juan#' + c.k, 300), b.querySelector('.who'));
+    b.insertBefore(P.qrCanvas('https://padalaph.net/?demo=' + c.k, 300), b.querySelector('.who'));
     deck.appendChild(b);
     return b;
   });
@@ -212,16 +217,34 @@
   const tones = ['#F4A261', '#2A9D8F', '#E9C46A', '#264653', '#E76F51', '#8AB17D', '#B5838D', '#6D597A', '#FFB4A2', '#457B9D', '#A8DADC', '#3D405B', '#F2CC8F', '#81B29A', '#E07A5F', '#5E548E'];
   for (let i = 0; i < 36; i++) {
     const t = document.createElement('i');
-    if (i === 27) { t.className = 'q'; t.appendChild(P.qrCanvas('https://padalaph.net', 90)); }
+    if (i === 27) { t.className = 'q'; t.appendChild(P.qrCanvas('https://padalaph.net/?demo=gallery', 90)); }
     else { const a = tones[(i * 7) % tones.length], b = tones[(i * 3 + 5) % tones.length]; t.style.background = `linear-gradient(${(i * 47) % 360}deg, ${a}, ${b})`; }
     g.appendChild(t);
   }
 
-  const ci = document.getElementById('claimInput');
-  ci.oninput = () => { ci.value = ci.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); };
-  document.getElementById('claimForm').onsubmit = (e) => {
+  const ci = document.getElementById('claimInput'), cm = document.getElementById('claimMsg');
+  let lastStatus = null, checkTimer, checkSeq = 0;
+  const say = (text, kind) => { cm.textContent = text; cm.className = 'claim-msg' + (kind ? ' ' + kind : ''); };
+  const MSG = {
+    available: (n) => [`padalaph.net/${n} is available.`, 'ok'],
+    taken: (n) => [`padalaph.net/${n} is taken. Try another.`, 'bad'],
+    reserved: (n) => [`padalaph.net/${n} isn't available. Try another.`, 'bad'],
+    invalid: () => ['Use 3 to 30 letters, numbers or underscores.', 'bad']
+  };
+  async function check() {
+    const n = ci.value, seq = ++checkSeq;
+    if (!n) { lastStatus = null; return say(''); }
+    if (n.length < 3) { lastStatus = 'invalid'; return say(...MSG.invalid()); }
+    const st = await P.usernameStatus(n);
+    if (seq !== checkSeq) return;
+    lastStatus = st;
+    if (MSG[st]) say(...MSG[st](n)); else say('');
+  }
+  ci.oninput = () => { ci.value = ci.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); clearTimeout(checkTimer); checkTimer = setTimeout(check, 300); };
+  document.getElementById('claimForm').onsubmit = async (e) => {
     e.preventDefault();
-    T.track('claim_started', { has_username: !!ci.value });
+    if (ci.value) { clearTimeout(checkTimer); await check(); if (lastStatus && lastStatus !== 'available' && lastStatus !== 'error') { ci.focus(); return; } }
+    T.track('claim_started', { has_username: !!ci.value, status: lastStatus });
     location.href = '/app' + (ci.value ? '?claim=' + encodeURIComponent(ci.value) : '');
   };
   P.sb.auth.getSession().then(({ data }) => {

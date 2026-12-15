@@ -1,6 +1,12 @@
 /* PadalaPH v2 design system
    Ink + paper, a jeepney-sign sun yellow for highlights, cobalt for actions.
    Bricolage Grotesque for display, Geist for everything else. */
+/* Self-hosted fonts (OFL): Bricolage Grotesque (variable weight) and Geist. */
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('/assets/fonts/bricolage-grotesque-wght.woff2') format('woff2'); }
+@font-face { font-family: 'Geist'; font-style: normal; font-weight: 400; font-display: swap; src: url('/assets/fonts/geist-400.woff2') format('woff2'); }
+@font-face { font-family: 'Geist'; font-style: normal; font-weight: 500; font-display: swap; src: url('/assets/fonts/geist-500.woff2') format('woff2'); }
+@font-face { font-family: 'Geist'; font-style: normal; font-weight: 600; font-display: swap; src: url('/assets/fonts/geist-600.woff2') format('woff2'); }
+@font-face { font-family: 'Geist'; font-style: normal; font-weight: 700; font-display: swap; src: url('/assets/fonts/geist-700.woff2') format('woff2'); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --ink: #15172A;
@@ -59,6 +65,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn:hover { background: var(--cobalt-deep); }
 .btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.ink):not(.sun):not(.quiet):not(.danger):not(.social) { color: #0E1240; } }
 .btn.ink { background: var(--ink); color: var(--paper); }
 .btn.ink:hover { background: var(--ink-2); }
 .btn.sun { background: var(--sun); color: #15172A; }
