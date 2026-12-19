@@ -53,6 +53,14 @@
   .qcard-wrap .edit svg { width: 17px; height: 17px; }
   .qcard .qmeta { padding-right: 48px; }
 
+  .onb { background: var(--paper); border-radius: var(--r-xl); padding: 30px 22px 18px; box-shadow: var(--shadow-card); margin-top: 8px; }
+  .onb-step { color: var(--ink-3); font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .onb h1 { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 7.5vw, 36px); letter-spacing: -0.035em; line-height: 1.05; margin-bottom: 10px; overflow-wrap: anywhere; }
+  .onb-sub { color: var(--ink-2); margin-bottom: 18px; }
+  .onb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+  .onb-chips span { font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 99px; background: var(--surface); border-left: 4px solid var(--pc, var(--line)); }
+  .onb-chips .more { border-left: 0; color: var(--ink-3); background: none; }
+  .onb-skip { display: block; margin: 10px auto 0; color: var(--ink-3); min-height: 44px; }
   .empty { background: var(--paper); border-radius: var(--r-xl); padding: 34px 24px; text-align: center; box-shadow: var(--shadow-card); }
   .empty h2 { font-family: var(--display); font-weight: 800; font-size: 26px; letter-spacing: -0.5px; margin-bottom: 6px; }
   .empty p { color: var(--ink-2); max-width: 26em; margin: 0 auto 20px; }
@@ -366,7 +374,26 @@
       ${deferredInstall ? '<button class="btn ink sm" data-inst="go">Add</button>' : ''}<button class="icon-btn" data-inst="x" aria-label="Dismiss">${ICONS.close}</button></div>`;
   }
 
+  // First run: right after claiming a name, adding QRs is the only thing on screen.
+  const onbKey = () => 'padalaph.onbSkipped.' + (user && user.id);
+  const onbSkipped = () => { try { return !!localStorage.getItem(onbKey()); } catch { return false; } };
+  function renderFirstQr() {
+    const chips = ['gcash', 'maya', 'bdo', 'bpi', 'unionbank', 'wifi'].map(k => `<span style="--pc:${prov(k).color}">${esc(prov(k).name)}</span>`).join('');
+    view.innerHTML = `<div class="narrow"><div class="onb">
+      <p class="onb-step">Step 2 of 2</p>
+      <h1>padalaph.net/${esc(profile.username)} is yours</h1>
+      <p class="onb-sub">Now add the QRs you keep screenshots of. Select them all at once from your gallery, and we'll read and label each one.</p>
+      <div class="onb-chips" aria-label="Works with">${chips}<span class="more">and more</span></div>
+      <button class="btn block" data-add>${ICONS.plus} Choose screenshots</button>
+      <button class="linkish onb-skip" data-skip>I'll add them later</button>
+    </div></div>`;
+    T.track('first_qr_prompt_shown');
+    view.querySelector('[data-add]').onclick = () => { if (offline) return toast('You\u2019re offline. Try again with signal.'); T.track('first_qr_choose_tapped'); fileIn.click(); };
+    view.querySelector('[data-skip]').onclick = () => { try { localStorage.setItem(onbKey(), '1'); } catch { } T.track('first_qr_skipped'); renderWallet(); };
+  }
+
   function renderWallet() {
+    if (!qrs.length && !onbSkipped() && !offline) return renderFirstQr();
     const cards = qrs.map((q, i) => `<div class="qcard-wrap">
         <button class="qcard" style="--pc:${prov(q.provider).color}" data-show="${i}" aria-label="Show ${esc(q.label)} full screen">
           <div class="band"></div>${q.is_public === false ? `<span class="flag">Private</span>` : ''}
