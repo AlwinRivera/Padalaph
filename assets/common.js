@@ -14,6 +14,11 @@
     seabank:   { name: 'SeaBank',    color: '#F37021', group: 'Payments' },
     maribank:  { name: 'MariBank',   color: '#EE5A24', group: 'Payments' },
     shopeepay: { name: 'ShopeePay',  color: '#EE4D2D', group: 'Payments' },
+    tonik:     { name: 'Tonik',      color: '#7B3FE4', group: 'Payments' },
+    cimb:      { name: 'CIMB',       color: '#EC1C24', group: 'Payments' },
+    uniondigital: { name: 'UnionDigital', color: '#FF8200', group: 'Payments' },
+    grabpay:   { name: 'GrabPay',    color: '#00B14F', group: 'Payments' },
+    coinsph:   { name: 'Coins.ph',   color: '#1C5DF6', group: 'Payments' },
     bpi:       { name: 'BPI',        color: '#B11116', group: 'Payments' },
     bdo:       { name: 'BDO',        color: '#0033A0', group: 'Payments' },
     unionbank: { name: 'UnionBank',  color: '#E46C0A', group: 'Payments' },
@@ -25,6 +30,7 @@
     chinabank: { name: 'Chinabank',  color: '#C8102E', group: 'Payments' },
     eastwest:  { name: 'EastWest',   color: '#6B2C91', group: 'Payments' },
     psbank:    { name: 'PSBank',     color: '#00508F', group: 'Payments' },
+    aub:       { name: 'AUB',        color: '#003A70', group: 'Payments' },
     bank:      { name: 'Bank / QR Ph', color: '#334155', group: 'Payments' },
     paypal:    { name: 'PayPal',     color: '#003087', group: 'Payments' },
     facebook:  { name: 'Facebook',   color: '#1877F2', group: 'Socials' },
@@ -166,7 +172,8 @@
       // Acquirer codes found inside QR Ph payloads (mostly the bank's SWIFT/BIC).
       const banks = [['GXCHPH', 'gcash'], ['PAPHPH', 'maya'], ['GOTYPH', 'gotyme'], ['SEABPH', 'seabank'], ['LAUIPH', 'maribank'],
         ['BOPIPH', 'bpi'], ['BNORPH', 'bdo'], ['UBPHPH', 'unionbank'], ['MBTCPH', 'metrobank'], ['TLBPPH', 'landbank'], ['PNBMPH', 'pnb'],
-        ['SETCPH', 'securitybank'], ['RCBCPH', 'rcbc'], ['CHBKPH', 'chinabank'], ['EWBCPH', 'eastwest'], ['PHSBPH', 'psbank'], ['SHOPEE', 'shopeepay']];
+        ['SETCPH', 'securitybank'], ['RCBCPH', 'rcbc'], ['CHBKPH', 'chinabank'], ['EWBCPH', 'eastwest'], ['PHSBPH', 'psbank'], ['SHOPEE', 'shopeepay'],
+        ['TDBIPH', 'tonik'], ['TODGPH', 'tonik'], ['CIPHPH', 'cimb'], ['UNODPH', 'uniondigital'], ['AUBKPH', 'aub']];
       res.provider = (banks.find(([code]) => up.includes(code)) || [null, 'bank'])[1];
       if (emv['59']) res.accountName = emv['59'].trim();
       res.label = prov(res.provider).name;
