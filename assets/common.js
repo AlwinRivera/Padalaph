@@ -224,10 +224,18 @@
   async function copyText(text, msg = 'Link copied') {
     try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this link:', text); }
   }
-  async function shareLink(url, title) {
-    if (navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    copyText(url);
+  async function shareLink(url, title, text) {
+    if (navigator.share) { try { await navigator.share(text ? { title, text, url } : { title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    copyText(text ? `${text} ${url}` : url);
   }
+  // Pamasko season (Dec 1 to Jan 6, Manila time): the owner's share message gets a holiday line.
+  function isPamasko(d = new Date()) {
+    const m = new Date(d.getTime() + (8 * 60 + d.getTimezoneOffset()) * 60000);
+    return m.getMonth() === 11 || (m.getMonth() === 0 && m.getDate() <= 6);
+  }
+  const ownShareText = () => isPamasko()
+    ? 'Pamasko? Nandito na lahat ng QR ko, GCash, Maya at bank, isang link lang:'
+    : 'All my GCash, Maya and bank QRs in one link:';
   const slugify = (s) => String(s || 'qr').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'qr';
 
   // ---------- sheet ----------
@@ -378,6 +386,6 @@
   window.P = {
     sb, BUCKET, usernameStatus, PROVIDERS, prov, providerOptions, esc, publicUrl, pageUrl, qrUrl, initials, safeHref, ICONS, toast,
     qrCanvas, makeSign, loadImage, scanQr, cropCard, cardUrl, decodeQrFromImage, parseEmv, guessFromPayload, prepareImage,
-    downloadUrl, saveBlob, copyText, shareLink, slugify, openSheet, showMode, showPageQr
+    downloadUrl, saveBlob, copyText, shareLink, isPamasko, ownShareText, slugify, openSheet, showMode, showPageQr
   };
 })();

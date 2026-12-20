@@ -53,6 +53,11 @@
   .qcard-wrap .edit svg { width: 17px; height: 17px; }
   .qcard .qmeta { padding-right: 48px; }
 
+  .pamasko { position: relative; background: var(--ink); color: var(--paper); border-radius: var(--r-lg); padding: 16px 18px; margin: 12px 0; }
+  .pamasko strong { display: block; font-family: var(--display); font-size: 18px; letter-spacing: -0.3px; padding-right: 36px; }
+  .pamasko p { font-size: 14px; opacity: .78; margin: 4px 0 12px; max-width: 34em; }
+  .pamasko .x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border: 0; background: none; color: inherit; opacity: .6; cursor: pointer; display: grid; place-items: center; }
+  .pamasko .x svg { width: 18px; height: 18px; }
   .onb { background: var(--paper); border-radius: var(--r-xl); padding: 30px 22px 18px; box-shadow: var(--shadow-card); margin-top: 8px; }
   .onb-step { color: var(--ink-3); font-size: 14px; font-weight: 600; margin-bottom: 8px; }
   .onb h1 { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 7.5vw, 36px); letter-spacing: -0.035em; line-height: 1.05; margin-bottom: 10px; overflow-wrap: anywhere; }
@@ -349,12 +354,20 @@
     const a = e.target.closest('[data-act]'); if (!a || !profile) return;
     const url = P.pageUrl(profile.username);
     if (a.dataset.act === 'copy') { T.track('page_link_copied', { from: 'app' }); P.copyText(url); }
-    if (a.dataset.act === 'share') { T.track('page_shared', { from: 'app' }); P.shareLink(url, profile.display_name || profile.username); }
+    if (a.dataset.act === 'share') { T.track('page_shared', { from: a.dataset.from || 'app', pamasko: P.isPamasko() }); P.shareLink(url, profile.display_name || profile.username, P.ownShareText()); }
     if (a.dataset.act === 'pageqr') { T.track('page_qr_opened', { from: 'app' }); P.showPageQr(profile.username, profile.display_name); }
   });
 
   async function loadStats() {
     try { const { data, error } = await sb.rpc('my_page_stats', { days: 7 }); if (!error && data) { stats = data; if (tab === 'wallet' && !document.querySelector('.sheet-wrap, .show')) renderWallet(); } } catch { }
+  }
+  function pamaskoCard() {
+    if (!P.isPamasko() || !qrs.length) return '';
+    try { if (localStorage.getItem('padalaph.pamasko26')) return ''; } catch { }
+    return `<div class="pamasko"><strong>Pamasko season</strong>
+      <p>Drop your link in the family GC. Ninongs, ninangs and your Kris Kringle can send without asking for screenshots.</p>
+      <button class="btn sun sm" data-act="share" data-from="pamasko_card">Share my link</button>
+      <button class="x" data-pmx aria-label="Dismiss">${ICONS.close}</button></div>`;
   }
   function statsStrip() {
     if (!stats) return '';
@@ -405,6 +418,7 @@
       ${offline ? '<p class="offline">Offline. Showing your saved QRs.</p>' : ''}
       ${pagebar()}
       ${installBanner()}
+      ${pamaskoCard()}
       ${statsStrip()}
       <div class="title-row"><h1>My QRs</h1>${qrs.length ? `<button class="btn" data-add>${ICONS.plus} Add QRs</button>` : ''}</div>
       ${qrs.length ? `<div class="grid">${cards}</div>` : `<div class="empty">
@@ -435,6 +449,7 @@
         } });
     });
     view.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editQr(qrs[+b.dataset.edit]));
+    view.querySelectorAll('[data-pmx]').forEach(b => b.onclick = () => { try { localStorage.setItem('padalaph.pamasko26', '1'); } catch { } T.track('pamasko_card_dismissed'); renderWallet(); });
     view.querySelectorAll('[data-inst]').forEach(b => b.onclick = async () => {
       if (b.dataset.inst === 'go' && deferredInstall) { deferredInstall.prompt(); const r = await deferredInstall.userChoice; T.track('install_prompt', { outcome: r.outcome }); deferredInstall = null; }
       else { try { localStorage.setItem('padalaph.installDismissed', '1'); } catch { } }
