@@ -234,7 +234,7 @@
     return m.getMonth() === 11 || (m.getMonth() === 0 && m.getDate() <= 6);
   }
   const ownShareText = () => isPamasko()
-    ? 'Pamasko? Nandito na lahat ng QR ko, GCash, Maya at bank, isang link lang:'
+    ? 'Pamasko? All my GCash, Maya and bank QRs are in one link:'
     : 'All my GCash, Maya and bank QRs in one link:';
   const slugify = (s) => String(s || 'qr').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'qr';
 
