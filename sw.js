@@ -1,5 +1,5 @@
 /* PadalaPH service worker: opens the wallet fast and keeps QR images available offline. */
-const VERSION = 'v219-2026-12-21';
+const VERSION = 'v220-2026-12-21';
 const SHELL = 'shell-' + VERSION;
 const IMAGES = 'qr-images-v2';
 const SHELL_FILES = [
@@ -46,7 +46,16 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Static assets: serve cached, refresh in the background.
+  // Our own code changes with every deploy: always try the network first, so a new page never runs old code.
+  if (/^\/assets\/[^/]+\.(js|css)$/.test(url.pathname)) {
+    e.respondWith(fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(req, copy)); }
+      return res;
+    }).catch(async () => (await caches.match(req)) || Response.error()));
+    return;
+  }
+
+  // Libraries, fonts, icons: serve cached, refresh in the background.
   if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest') {
     e.respondWith(caches.open(SHELL).then(async (c) => {
       const hit = await c.match(req);

@@ -354,7 +354,7 @@
     const a = e.target.closest('[data-act]'); if (!a || !profile) return;
     const url = P.pageUrl(profile.username);
     if (a.dataset.act === 'copy') { T.track('page_link_copied', { from: 'app' }); P.copyText(url); }
-    if (a.dataset.act === 'share') { T.track('page_shared', { from: a.dataset.from || 'app', pamasko: P.isPamasko() }); P.shareLink(url, profile.display_name || profile.username, P.ownShareText()); }
+    if (a.dataset.act === 'share') { T.track('page_shared', { from: a.dataset.from || 'app', pamasko: !!(P.isPamasko && P.isPamasko()) }); P.shareLink(url, profile.display_name || profile.username, P.ownShareText ? P.ownShareText() : undefined); }
     if (a.dataset.act === 'pageqr') { T.track('page_qr_opened', { from: 'app' }); P.showPageQr(profile.username, profile.display_name); }
   });
 
@@ -362,7 +362,7 @@
     try { const { data, error } = await sb.rpc('my_page_stats', { days: 7 }); if (!error && data) { stats = data; if (tab === 'wallet' && !document.querySelector('.sheet-wrap, .show')) renderWallet(); } } catch { }
   }
   function pamaskoCard() {
-    if (!P.isPamasko() || !qrs.length) return '';
+    if (!P.isPamasko || !P.isPamasko() || !qrs.length) return '';
     try { if (localStorage.getItem('padalaph.pamasko26')) return ''; } catch { }
     return `<div class="pamasko"><strong>Pamasko season</strong>
       <p>Drop your link in the family GC. Ninongs, ninangs and your Kris Kringle can send without asking for screenshots.</p>
