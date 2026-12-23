@@ -129,7 +129,7 @@
       </div>
     </header>
     ${qrs.length ? `<div class="grid${qrs.length === 1 ? ' one' : ''}">${cards}</div>
-      <p class="tip">Tap a QR to make it big. To pay from your phone, save it, then use Upload QR in your GCash, Maya or bank app.</p>` : ''}
+      <p class="tip">Tap a QR to make it big. Paying from this phone? ${qrs.some(q => q.account_number) ? 'Open a QR and tap Copy number, or save it' : 'Save it'} and use Upload QR in your GCash, Maya or bank app.</p>` : ''}
     ${links && links.length ? `<h2 class="sec">Links</h2><div class="links">${links.map(l => `<a class="lbtn" href="${esc(safeHref(l.url))}" target="_blank" rel="noopener nofollow ugc">${esc(l.title)}</a>`).join('')}</div>` : ''}
     ${!qrs.length && !(links && links.length) ? `<p class="empty">Nothing here yet.</p>` : ''}
     ${made}${reportLink(profile.username)}`;
@@ -148,6 +148,7 @@
     P.showMode(qrs, {
       start: i,
       onSave: (q) => { T.track('qr_saved', { username: profile.username, provider: q.provider }); rec('qr_save', q.id); },
+      onCopy: (q) => { T.track('number_copied', { username: profile.username, provider: q.provider }); rec('qr_save', q.id); },
       onShare: (q) => { T.track('qr_link_shared', { username: profile.username, provider: q.provider }); rec('share', q.id); P.shareLink(P.qrUrl(profile.username, q.id), `${name}: ${q.label}`); },
       onView: (q) => history.replaceState(null, '', '#' + String(q.id).slice(0, 8)),
       onClose: () => history.replaceState(null, '', location.pathname + location.search)

@@ -64,7 +64,7 @@ module.exports = async (req, res) => {
       return res.end(html.replace('<title>PadalaPH</title>', '<title>Page not found — PadalaPH</title>'));
     }
     const [qrs, links] = await Promise.all([
-      rest(`qr_codes?user_id=eq.${profile.id}&is_public=eq.true&select=id,user_id,label,provider,account_name,image_path,card_path,is_public,position,created_at&order=position,created_at`, ctrl.signal),
+      rest(`qr_codes?user_id=eq.${profile.id}&is_public=eq.true&select=id,user_id,label,provider,account_name,account_number,image_path,card_path,is_public,position,created_at&order=position,created_at`, ctrl.signal),
       rest(`links?user_id=eq.${profile.id}&select=id,title,url,position,created_at&order=position,created_at`, ctrl.signal)
     ]);
     clearTimeout(timer);

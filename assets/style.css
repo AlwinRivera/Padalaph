@@ -131,7 +131,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .show-slide h2 { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 7vw, 36px); letter-spacing: -0.8px; text-align: center; line-height: 1.1; }
 .show-slide .acct { color: #4A4D63; font-size: 16px; text-align: center; margin-top: -8px; }
 .show-slide img { width: min(86vw, 62vh, 520px); aspect-ratio: 1; object-fit: contain; border-radius: 18px; background: #fff; }
-.show-bottom { display: flex; gap: 10px; justify-content: center; padding: 10px 16px max(16px, env(safe-area-inset-bottom)); }
+.show-bottom { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 10px 16px max(16px, env(safe-area-inset-bottom)); }
 .show-bottom .btn.quiet { background: #F3F4F8; color: #15172A; }
 .dots { display: flex; gap: 6px; justify-content: center; padding-bottom: 6px; }
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: #E3E4EC; transition: background .2s, width .2s; }

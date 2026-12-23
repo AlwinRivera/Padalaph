@@ -1,5 +1,5 @@
 /* PadalaPH service worker: opens the wallet fast and keeps QR images available offline. */
-const VERSION = 'v220-2026-12-21';
+const VERSION = 'v221-2026-12-23';
 const SHELL = 'shell-' + VERSION;
 const IMAGES = 'qr-images-v2';
 const SHELL_FILES = [

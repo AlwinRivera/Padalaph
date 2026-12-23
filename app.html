@@ -53,6 +53,14 @@
   .qcard-wrap .edit svg { width: 17px; height: 17px; }
   .qcard .qmeta { padding-right: 48px; }
 
+  .feat { position: relative; background: var(--paper); border: 1.5px solid var(--cobalt, #2B44FF); border-radius: var(--r-lg); padding: 16px 18px; margin: 12px 0; }
+  .feat strong { display: block; font-family: var(--display); font-size: 18px; letter-spacing: -0.3px; padding-right: 36px; }
+  .feat p { font-size: 14px; color: var(--ink-2); margin: 4px 0 12px; max-width: 34em; }
+  .feat .x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border: 0; background: none; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; }
+  .feat .x svg { width: 18px; height: 18px; }
+  .nr label { display: flex; align-items: center; gap: 8px; }
+  .nr label small { color: var(--ink-3); font-weight: 500; }
+  .nr .dot { width: 10px; height: 10px; border-radius: 99px; background: var(--pc); flex-shrink: 0; }
   .pamasko { position: relative; background: var(--ink); color: var(--paper); border-radius: var(--r-lg); padding: 16px 18px; margin: 12px 0; }
   .pamasko strong { display: block; font-family: var(--display); font-size: 18px; letter-spacing: -0.3px; padding-right: 36px; }
   .pamasko p { font-size: 14px; opacity: .78; margin: 4px 0 12px; max-width: 34em; }
@@ -361,6 +369,64 @@
   async function loadStats() {
     try { const { data, error } = await sb.rpc('my_page_stats', { days: 7 }); if (!error && data) { stats = data; if (tab === 'wallet' && !document.querySelector('.sheet-wrap, .show')) renderWallet(); } } catch { }
   }
+  // ---- Copyable numbers: people paying from the same phone can't scan the screen they're reading.
+  const numSuggest = (q) => (q && q.payload ? P.extractAccount(q.payload) : null);
+  function numberField(id, q) {
+    const sug = numSuggest(q), cur = q.account_number || '';
+    const hint = (!cur && sug)
+      ? `We found <b>${esc(sug.number)}</b> in this QR. <button type="button" class="linkish" data-usenum="${id}" data-num="${esc(sug.number)}">Use it</button>`
+      : q.provider === 'gcash' ? 'Your GCash mobile number. GCash QRs don\u2019t include it.' : 'Optional.';
+    return `<div class="field"><label for="${id}">Number people can copy</label>
+      <input id="${id}" inputmode="numeric" autocomplete="off" maxlength="28" value="${esc(cur)}" placeholder="${q.provider === 'gcash' || q.provider === 'maya' ? '09XX XXX XXXX' : 'Account number'}">
+      <span class="hint">${hint} It shows under this QR on your page, hidden until someone taps Copy.</span></div>`;
+  }
+  function wireNumberFields(root) {
+    root.querySelectorAll('[data-usenum]').forEach(b => b.onclick = () => { const inp = root.querySelector('#' + b.dataset.usenum); inp.value = b.dataset.num; inp.focus(); b.parentElement.innerHTML = 'Check that it\u2019s right, then save.'; });
+  }
+  const numDismissKey = () => 'padalaph.numbers1.' + (user && user.id);
+  function numbersCard() {
+    const todo = qrs.filter(q => q.is_public !== false && !q.account_number && (numSuggest(q) || ['gcash', 'maya'].includes(q.provider)));
+    if (!todo.length) return '';
+    try { if (localStorage.getItem(numDismissKey())) return ''; } catch { }
+    return `<div class="feat"><strong>Let people copy your number</strong>
+      <p>Friends paying from their phone can\u2019t scan the screen they\u2019re reading. Add a Copy number button under your QRs.</p>
+      <button class="btn sm" data-numrev>Add numbers</button>
+      <button class="x" data-numx aria-label="Dismiss">${ICONS.close}</button></div>`;
+  }
+  function reviewNumbers() {
+    const list = qrs.filter(q => q.is_public !== false && !['wifi', 'website', 'facebook', 'messenger', 'instagram', 'tiktok', 'whatsapp', 'viber', 'telegram', 'line', 'other'].includes(q.provider));
+    const s = P.openSheet('Numbers people can copy', `
+      <p style="color:var(--ink-2);margin:-6px 0 14px">We filled in what we could read from your QRs. Check each one: it shows on your page, hidden until someone taps Copy. Leave a box empty to skip it.</p>
+      <div class="notice" id="nrMsg" hidden></div>
+      ${list.map(q => {
+        const sug = numSuggest(q), val = q.account_number || (sug ? sug.number : '');
+        return `<div class="field nr"><label for="nr_${q.id}"><span class="dot" style="--pc:${prov(q.provider).color}"></span>${esc(q.label)}${q.account_name ? ` <small>${esc(q.account_name)}</small>` : ''}</label>
+          <input id="nr_${q.id}" data-qid="${q.id}" inputmode="numeric" autocomplete="off" maxlength="28" value="${esc(val)}" placeholder="${q.provider === 'gcash' || q.provider === 'maya' ? 'Your mobile number, 09XX XXX XXXX' : 'Account number'}">
+          ${!q.account_number && sug ? '<span class="hint">Read from your QR</span>' : q.provider === 'gcash' && !q.account_number ? '<span class="hint">GCash QRs don\u2019t include your number. Type it if you want it shown.</span>' : ''}</div>`;
+      }).join('')}
+      <button class="btn block" id="nrSave">Save numbers</button>`);
+    s.el.querySelector('#nrSave').onclick = async () => {
+      const m = s.el.querySelector('#nrMsg'), btn = s.el.querySelector('#nrSave');
+      const changes = [];
+      for (const inp of s.el.querySelectorAll('[data-qid]')) {
+        const q = qrs.find(x => x.id === inp.dataset.qid), raw = inp.value.trim(), val = raw ? P.cleanNumber(raw) : null;
+        if (raw && !val) { inp.focus(); return note(m, `The number for ${q.label} doesn\u2019t look right. Use 4 to 20 digits.`); }
+        if ((q.account_number || null) !== val) changes.push([q, val]);
+      }
+      btn.disabled = true; btn.textContent = 'Saving…';
+      try {
+        for (const [q, val] of changes) {
+          const { error } = await sb.from('qr_codes').update({ account_number: val }).eq('id', q.id);
+          if (error) throw error; q.account_number = val;
+        }
+        T.track('numbers_saved', { count: changes.filter(c => c[1]).length });
+        try { localStorage.setItem(numDismissKey(), '1'); } catch { }
+        saveCache(); s.close(); renderWallet();
+        toast(changes.some(c => c[1]) ? 'Saved. Your page now has Copy number buttons.' : 'Saved');
+      } catch (err) { T.error(err, { where: 'numbers_save' }); note(m, friendly(err)); btn.disabled = false; btn.textContent = 'Save numbers'; }
+    };
+  }
+
   function pamaskoCard() {
     if (!P.isPamasko || !P.isPamasko() || !qrs.length) return '';
     try { if (localStorage.getItem('padalaph.pamasko26')) return ''; } catch { }
@@ -418,7 +484,7 @@
       ${offline ? '<p class="offline">Offline. Showing your saved QRs.</p>' : ''}
       ${pagebar()}
       ${installBanner()}
-      ${pamaskoCard()}
+      ${numbersCard() || pamaskoCard()}
       ${statsStrip()}
       <div class="title-row"><h1>My QRs</h1>${qrs.length ? `<button class="btn" data-add>${ICONS.plus} Add QRs</button>` : ''}</div>
       ${qrs.length ? `<div class="grid">${cards}</div>` : `<div class="empty">
@@ -449,6 +515,8 @@
         } });
     });
     view.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editQr(qrs[+b.dataset.edit]));
+    view.querySelectorAll('[data-numrev]').forEach(b => b.onclick = () => { T.track('numbers_review_opened'); reviewNumbers(); });
+    view.querySelectorAll('[data-numx]').forEach(b => b.onclick = () => { try { localStorage.setItem(numDismissKey(), '1'); } catch { } T.track('numbers_card_dismissed'); renderWallet(); });
     view.querySelectorAll('[data-pmx]').forEach(b => b.onclick = () => { try { localStorage.setItem('padalaph.pamasko26', '1'); } catch { } T.track('pamasko_card_dismissed'); renderWallet(); });
     view.querySelectorAll('[data-inst]').forEach(b => b.onclick = async () => {
       if (b.dataset.inst === 'go' && deferredInstall) { deferredInstall.prompt(); const r = await deferredInstall.userChoice; T.track('install_prompt', { outcome: r.outcome }); deferredInstall = null; }
@@ -592,6 +660,7 @@
         <div class="field"><label for="eLabel">Label</label><input id="eLabel" maxlength="60" value="${esc(q.label)}" required></div>
       </div>
       <div class="field"><label for="eAcct">Account name</label><input id="eAcct" maxlength="80" value="${esc(q.account_name || '')}" placeholder="Optional"></div>
+      ${numberField('eNum', q)}
       <label class="switch" style="margin-bottom:16px"><span><b>Show on my public page</b><small>Turn off for things like your home Wi‑Fi.</small></span><input type="checkbox" id="ePub" ${q.is_public !== false ? 'checked' : ''}></label>
       <div style="display:flex;gap:8px;margin-bottom:12px">
         <button class="btn quiet sm" id="eUp" ${i <= 0 ? 'disabled' : ''}>Move earlier</button>
@@ -599,6 +668,7 @@
       </div>
       <div style="display:flex;gap:8px"><button class="btn block" id="eSave">Save</button><button class="btn danger" id="eDel">Delete</button></div>`);
     const $ = (id) => s.el.querySelector('#' + id);
+    wireNumberFields(s.el);
     let newImg = null;
     $('eReplace').onclick = () => $('eFile').click();
     $('eFile').onchange = async () => {
@@ -620,6 +690,8 @@
     $('eUp').onclick = () => move(-1); $('eDown').onclick = () => move(1);
     $('eSave').onclick = async () => {
       const fields = { provider: $('eProv').value, label: $('eLabel').value.trim() || prov($('eProv').value).name, account_name: $('eAcct').value.trim() || null, is_public: $('ePub').checked };
+      const rawNum = $('eNum').value.trim(); fields.account_number = rawNum ? P.cleanNumber(rawNum) : null;
+      if (rawNum && !fields.account_number) return note($('eMsg'), 'That number doesn\u2019t look right. Use 4 to 20 digits.');
       $('eSave').disabled = true;
       let path = null, moved = [];
       try {

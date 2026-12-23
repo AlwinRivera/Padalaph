@@ -161,6 +161,33 @@
     }
     return out;
   }
+  // The number a payer can type instead of scanning, read from a QR Ph payload.
+  // Banks put the account number in sub-tag 04; Maya and some banks add a mobile number (63..., or sub-tag 05).
+  // GCash and ShopeePay put an internal token there, so they return null and the owner types their number.
+  const fmtNumber = (d) => (/^09\d{9}$/.test(d) ? d.replace(/^(\d{4})(\d{3})(\d{4})$/, '$1 $2 $3') : d.replace(/(\d{4})(?=\d)/g, '$1 '));
+  function extractAccount(payload) {
+    const emv = parseEmv(payload); if (!emv) return null;
+    for (let t = 26; t <= 51; t++) {
+      const v = emv[String(t)]; if (!v || !/com\.p2pqrpay/i.test(v)) continue;
+      const body = {}; let i = 0;
+      while (i + 4 <= v.length) { const tg = v.substr(i, 2), ln = parseInt(v.substr(i + 2, 2), 10); if (isNaN(ln)) break; body[tg] = v.substr(i + 4, ln); i += 4 + ln; }
+      const acq = (body['01'] || '').toUpperCase();
+      if (acq.startsWith('GXCH') || acq.startsWith('SHPH')) return null; // e-wallet tokens, not numbers a payer can type
+      let d = (body['04'] || '').trim();
+      if (/^63\d{10}$/.test(d)) return { number: fmtNumber('0' + d.slice(2)), kind: 'mobile' };
+      if (/^\d{6,20}$/.test(d)) {
+        if (acq.startsWith('BOPI')) d = d.replace(/^0+(?=\d{10}$)/, '').replace(/^0{4}/, '');
+        return { number: fmtNumber(d), kind: 'account' };
+      }
+      const m = (body['05'] || '').replace(/[^0-9]/g, '');
+      if (/^63\d{10}$/.test(m)) return { number: fmtNumber('0' + m.slice(2)), kind: 'mobile' };
+      return null;
+    }
+    return null;
+  }
+  const cleanNumber = (s) => { const d = String(s || '').replace(/[^0-9]/g, ''); return d.length >= 4 && d.length <= 20 ? fmtNumber(d) : null; };
+  const maskNumber = (s) => { const d = String(s || '').replace(/\D/g, ''); return d ? '•••• ' + d.slice(-4) : ''; };
+
   // Guess provider, label and account name from a decoded QR payload.
   function guessFromPayload(payload) {
     const res = { provider: null, accountName: null, label: null, isQrPh: false, hidden: false };
@@ -172,7 +199,7 @@
       // Acquirer codes found inside QR Ph payloads (mostly the bank's SWIFT/BIC).
       const banks = [['GXCHPH', 'gcash'], ['PAPHPH', 'maya'], ['GOTYPH', 'gotyme'], ['SEABPH', 'seabank'], ['LAUIPH', 'maribank'],
         ['BOPIPH', 'bpi'], ['BNORPH', 'bdo'], ['UBPHPH', 'unionbank'], ['MBTCPH', 'metrobank'], ['TLBPPH', 'landbank'], ['PNBMPH', 'pnb'],
-        ['SETCPH', 'securitybank'], ['RCBCPH', 'rcbc'], ['CHBKPH', 'chinabank'], ['EWBCPH', 'eastwest'], ['PHSBPH', 'psbank'], ['SHOPEE', 'shopeepay'],
+        ['SETCPH', 'securitybank'], ['RCBCPH', 'rcbc'], ['CHBKPH', 'chinabank'], ['EWBCPH', 'eastwest'], ['PHSBPH', 'psbank'], ['SHOPEE', 'shopeepay'], ['SHPHPH', 'shopeepay'],
         ['TDBIPH', 'tonik'], ['TODGPH', 'tonik'], ['CIPHPH', 'cimb'], ['UNODPH', 'uniondigital'], ['AUBKPH', 'aub']];
       res.provider = (banks.find(([code]) => up.includes(code)) || [null, 'bank'])[1];
       if (emv['59']) res.accountName = emv['59'].trim();
@@ -288,6 +315,7 @@
       </div>
       ${items.length > 1 ? `<div class="dots">${items.map(() => '<i></i>').join('')}</div>` : ''}
       <div class="show-bottom">
+        <button class="btn quiet" data-a="copyno" hidden></button>
         <button class="btn quiet" data-a="save">${ICONS.download} Save to photos</button>
         ${opts.onSign ? `<button class="btn quiet" data-a="sign">Print sign</button>` : ''}
       </div>`;
@@ -300,6 +328,8 @@
     const paint = () => {
       dots.forEach((d, i) => d.classList.toggle('on', i === idx));
       count.textContent = items.length > 1 ? `${idx + 1} of ${items.length}` : '';
+      const cn = el.querySelector('[data-a=copyno]'), num = items[idx] && items[idx].account_number;
+      cn.hidden = !num; if (num) { cn.textContent = `Copy number ${maskNumber(num)}`; cn.setAttribute('aria-label', `Copy ${items[idx].label} number`); }
       if (opts.onView && items[idx]) opts.onView(items[idx], idx);
     };
     const go = (i, smooth = true) => { idx = Math.max(0, Math.min(items.length - 1, i)); track.scrollTo({ left: idx * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); paint(); };
@@ -326,6 +356,10 @@
       else if (a.dataset.a === 'save') { opts.onSave && opts.onSave(q); downloadUrl(publicUrl(q.image_path), `${slugify(q.label)}.${(q.image_path.split('.').pop() || 'png')}`); }
       else if (a.dataset.a === 'share') { opts.onShare ? opts.onShare(q) : null; }
       else if (a.dataset.a === 'sign' && opts.onSign) opts.onSign(q);
+      else if (a.dataset.a === 'copyno' && q.account_number) {
+        copyText(q.account_number.replace(/\s/g, ''), 'Number copied. Paste it in your bank or e-wallet app.');
+        a.textContent = q.account_number; opts.onCopy && opts.onCopy(q);
+      }
     });
     el.querySelector('[data-a=close]').focus();
     return { close };
@@ -393,6 +427,6 @@
   window.P = {
     sb, BUCKET, usernameStatus, PROVIDERS, prov, providerOptions, esc, publicUrl, pageUrl, qrUrl, initials, safeHref, ICONS, toast,
     qrCanvas, makeSign, loadImage, scanQr, cropCard, cardUrl, decodeQrFromImage, parseEmv, guessFromPayload, prepareImage,
-    downloadUrl, saveBlob, copyText, shareLink, isPamasko, ownShareText, slugify, openSheet, showMode, showPageQr
+    downloadUrl, saveBlob, copyText, shareLink, extractAccount, cleanNumber, maskNumber, isPamasko, ownShareText, slugify, openSheet, showMode, showPageQr
   };
 })();
