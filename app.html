@@ -579,6 +579,7 @@
         <div class="fields">
           <div class="r1"><select class="input" data-f="provider" aria-label="Type">${providerOptions('other')}</select><input class="input" data-f="label" maxlength="60" placeholder="Label" aria-label="Label"></div>
           <input class="input" data-f="account" maxlength="80" placeholder="Account name (optional)" aria-label="Account name">
+          <input class="input" data-f="number" inputmode="numeric" autocomplete="off" maxlength="28" placeholder="Number people can copy (optional)" aria-label="Number people can copy" hidden>
           <div class="meta"><span class="st">Reading…</span><span><label class="priv"><input type="checkbox" data-f="private"> Private</label> <button class="x" data-rm aria-label="Remove">Remove</button></span></div>
         </div></div>`).join('');
 
@@ -596,8 +597,11 @@
         el.querySelector('[data-f=label]').value = g.label || '';
         if (g.accountName) el.querySelector('[data-f=account]').value = g.accountName;
         if (g.hidden) el.querySelector('[data-f=private]').checked = true;
+        // Payment QRs: offer a copyable number, filled in when the QR carries one. The owner sees it and can clear it.
+        const numEl = el.querySelector('[data-f=number]'), acc = P.extractAccount(r.payload);
+        if (g.isQrPh) { numEl.hidden = false; if (acc) { numEl.value = acc.number; r.numAuto = true; } else if (g.provider === 'gcash' || g.provider === 'shopeepay') numEl.placeholder = 'Mobile number to copy (optional)'; }
         const st = el.querySelector('.st');
-        if (r.payload) { st.className = 'st ok'; st.textContent = g.provider && g.provider !== 'other' ? `Found ${prov(g.provider).name} QR` : 'QR found'; }
+        if (r.payload) { st.className = 'st ok'; st.textContent = (g.provider && g.provider !== 'other' ? `Found ${prov(g.provider).name} QR` : 'QR found') + (r.numAuto ? ', number filled in. Check it before saving.' : ''); }
         else { st.className = 'st warn'; st.textContent = 'Couldn’t read a QR. Crop closer?'; T.track('qr_unreadable'); }
         r.status = 'ready';
       } catch { r.status = 'bad'; el.querySelector('.st').textContent = 'Can’t open this image'; el.querySelector('.st').className = 'st warn'; }
@@ -632,11 +636,12 @@
           if (up.error) throw up.error;
           const cardPath = await uploadCard(r.card);
           const row = { user_id: user.id, image_path: path, card_path: cardPath, provider: f('provider').value, label: (f('label').value.trim() || prov(f('provider').value).name).slice(0, 60),
-            account_name: f('account').value.trim() || null, is_public: !f('private').checked, payload: r.payload ? r.payload.slice(0, 2000) : null, position: qrs.length };
+            account_name: f('account').value.trim() || null, is_public: !f('private').checked, payload: r.payload ? r.payload.slice(0, 2000) : null, position: qrs.length,
+            account_number: f('number').value.trim() ? P.cleanNumber(f('number').value) : null };
           const { data, error } = await sb.from('qr_codes').insert(row).select().single();
           if (error) { sb.storage.from(P.BUCKET).remove([path, cardPath].filter(Boolean)); throw error; }
           qrs.push(data); r.status = 'saved'; el.remove(); done++;
-          T.track('qr_added', { provider: data.provider, readable: !!r.payload, is_public: data.is_public, qr_count: qrs.length });
+          T.track('qr_added', { provider: data.provider, readable: !!r.payload, is_public: data.is_public, qr_count: qrs.length, has_number: !!data.account_number, number_auto: !!r.numAuto });
         } catch (err) { failed++; T.error(err, { where: 'qr_bulk_save' }); note(msg, friendly(err)); }
       }
       saveCache();
