@@ -36,6 +36,11 @@ module.exports = async (req, res) => {
   let html;
   try { html = template(); } catch (e) { res.statusCode = 500; return res.end('Page unavailable'); }
   const username = String((req.query && req.query.u) || '').toLowerCase();
+  // Amount request: /juan?amount=350&for=Noche+Buena
+  const amtRaw = String((req.query && req.query.amount) || '').replace(/,/g, '');
+  const amount = /^\d{1,7}(\.\d{1,2})?$/.test(amtRaw) && Number(amtRaw) > 0 ? Number(amtRaw) : null;
+  const forNote = amount ? String((req.query && req.query.for) || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) : '';
+  const peso = amount ? '\u20B1' + amount.toLocaleString('en-PH', { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 }) : '';
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
 
   if (!/^[a-z0-9_]{3,30}$/.test(username)) { res.statusCode = 404; return res.end(html); }
@@ -64,26 +69,27 @@ module.exports = async (req, res) => {
       return res.end(html.replace('<title>PadalaPH</title>', '<title>Page not found — PadalaPH</title>'));
     }
     const [qrs, links] = await Promise.all([
-      rest(`qr_codes?user_id=eq.${profile.id}&is_public=eq.true&select=id,user_id,label,provider,account_name,account_number,image_path,card_path,is_public,position,created_at&order=position,created_at`, ctrl.signal),
+      rest(`qr_codes?user_id=eq.${profile.id}&is_public=eq.true&select=id,user_id,label,provider,account_name,account_number,image_path,card_path,is_public,position,created_at${amount ? ',payload' : ''}&order=position,created_at`, ctrl.signal),
       rest(`links?user_id=eq.${profile.id}&select=id,title,url,position,created_at&order=position,created_at`, ctrl.signal)
     ]);
     clearTimeout(timer);
 
     const name = profile.display_name || '@' + profile.username;
     const kinds = listNames(qrs);
-    const title = `${name} — PadalaPH`;
+    const title = amount ? `${name.split(' ')[0]} is asking for ${peso}${forNote ? ' \u00B7 ' + forNote : ''}` : `${name} — PadalaPH`;
     const desc = qrs.length
       ? `Scan or save ${name.split(' ')[0]}'s ${kinds} QR${qrs.length > 1 ? 's' : ''}. ${profile.bio ? profile.bio.slice(0, 120) : ''}`.trim()
       : (profile.bio || `${name}'s links on PadalaPH.`);
     const url = `${SITE}/${profile.username}`;
+    const descOut = amount ? `Tap to pay with GCash, Maya or your bank. ${peso} is already filled in.` : null;
     const image = `${SITE}/assets/og.png`;
 
     const head = [
       `<title>${esc(title)}</title>`,
-      `<meta name="description" content="${esc(desc)}" />`,
+      `<meta name="description" content="${esc(descOut || desc)}" />`,
       `<link rel="canonical" href="${esc(url)}" />`,
       `<meta property="og:title" content="${esc(title)}" />`,
-      `<meta property="og:description" content="${esc(desc)}" />`,
+      `<meta property="og:description" content="${esc(descOut || desc)}" />`,
       `<meta property="og:type" content="profile" />`,
       `<meta property="og:url" content="${esc(url)}" />`,
       `<meta property="og:image" content="${esc(image)}" />`,
@@ -91,7 +97,7 @@ module.exports = async (req, res) => {
       `<meta property="og:image:height" content="630" />`,
       `<meta property="og:site_name" content="PadalaPH" />`,
       `<meta name="twitter:card" content="summary_large_image" />`,
-      `<script>window.__PAGE__=${safeJson({ profile, qrs, links })};</script>`
+      `<script>window.__PAGE__=${safeJson({ profile, qrs, links, request: amount ? { amount, note: forNote } : null })};</script>`
     ].join('\n');
 
     html = html

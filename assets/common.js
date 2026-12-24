@@ -188,6 +188,37 @@
   const cleanNumber = (s) => { const d = String(s || '').replace(/[^0-9]/g, ''); return d.length >= 4 && d.length <= 20 ? fmtNumber(d) : null; };
   const maskNumber = (s) => { const d = String(s || '').replace(/\D/g, ''); return d ? '•••• ' + d.slice(-4) : ''; };
 
+  // ---------- amount requests ----------
+  // QR Ph checksum (CRC-16/CCITT-FALSE), matches the 4 characters after "6304".
+  function crc16(str) {
+    let crc = 0xFFFF;
+    for (let i = 0; i < str.length; i++) {
+      crc ^= str.charCodeAt(i) << 8;
+      for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+  }
+  function tlvList(payload) {
+    const out = []; let i = 0;
+    while (i + 4 <= payload.length) { const tag = payload.substr(i, 2), len = parseInt(payload.substr(i + 2, 2), 10); if (isNaN(len)) return null; out.push([tag, payload.substr(i + 4, len)]); i += 4 + len; }
+    return i === payload.length ? out : null;
+  }
+  // Same QR with the amount filled in (tag 54), marked dynamic (01=12), checksum redone. null if it isn't a valid QR Ph.
+  function withAmount(payload, amount) {
+    if (!/^000201/.test(payload || '')) return null;
+    const list = tlvList(payload); if (!list) return null;
+    const last = list[list.length - 1];
+    if (!last || last[0] !== '63' || crc16(payload.slice(0, -4)) !== payload.slice(-4).toUpperCase()) return null; // only touch QRs we read cleanly
+    const amt = Number(amount); if (!(amt > 0) || amt > 1e7) return null;
+    const rows = list.filter(([t]) => t !== '63' && t !== '54').map(([t, v]) => (t === '01' ? ['01', '12'] : [t, v]));
+    if (!rows.some(([t]) => t === '01')) rows.splice(1, 0, ['01', '12']);
+    let at = rows.findIndex(([t]) => t === '53'); at = at >= 0 ? at + 1 : rows.findIndex(([t]) => +t > 54); if (at < 0) at = rows.length;
+    rows.splice(at, 0, ['54', (Math.round(amt * 100) / 100).toFixed(2)]);
+    const body = rows.map(([t, v]) => t + String(v.length).padStart(2, '0') + v).join('') + '6304';
+    return body + crc16(body);
+  }
+  const peso = (n) => '\u20B1' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
   // Guess provider, label and account name from a decoded QR payload.
   function guessFromPayload(payload) {
     const res = { provider: null, accountName: null, label: null, isQrPh: false, hidden: false };
@@ -310,7 +341,8 @@
           <span class="chip" style="--pc:${prov(q.provider).color}">${esc(prov(q.provider).name)}</span>
           <h2>${esc(q.label)}</h2>
           ${q.account_name ? `<p class="acct">${esc(q.account_name)}</p>` : ''}
-          <img crossorigin="anonymous" src="${esc(cardUrl(q))}" alt="QR code for ${esc(q.label)}">
+          ${q.amountLabel ? `<p class="amt">${esc(q.amountLabel)} filled in</p>` : ''}
+          <img crossorigin="anonymous" src="${esc(q.imgSrc || cardUrl(q))}" alt="QR code for ${esc(q.label)}">
         </section>`).join('')}
       </div>
       ${items.length > 1 ? `<div class="dots">${items.map(() => '<i></i>').join('')}</div>` : ''}
@@ -353,7 +385,11 @@
       const a = e.target.closest('[data-a]'); if (!a) return;
       const q = items[idx];
       if (a.dataset.a === 'close') close();
-      else if (a.dataset.a === 'save') { opts.onSave && opts.onSave(q); downloadUrl(publicUrl(q.image_path), `${slugify(q.label)}.${(q.image_path.split('.').pop() || 'png')}`); }
+      else if (a.dataset.a === 'save') {
+        opts.onSave && opts.onSave(q);
+        if (q.imgSrc) fetch(q.imgSrc).then(r => r.blob()).then(b => saveBlob(b, `${slugify(q.label)}-${slugify(q.amountLabel || 'amount')}.png`));
+        else downloadUrl(publicUrl(q.image_path), `${slugify(q.label)}.${(q.image_path.split('.').pop() || 'png')}`);
+      }
       else if (a.dataset.a === 'share') { opts.onShare ? opts.onShare(q) : null; }
       else if (a.dataset.a === 'sign' && opts.onSign) opts.onSign(q);
       else if (a.dataset.a === 'copyno' && q.account_number) {
@@ -427,6 +463,6 @@
   window.P = {
     sb, BUCKET, usernameStatus, PROVIDERS, prov, providerOptions, esc, publicUrl, pageUrl, qrUrl, initials, safeHref, ICONS, toast,
     qrCanvas, makeSign, loadImage, scanQr, cropCard, cardUrl, decodeQrFromImage, parseEmv, guessFromPayload, prepareImage,
-    downloadUrl, saveBlob, copyText, shareLink, extractAccount, cleanNumber, maskNumber, isPamasko, ownShareText, slugify, openSheet, showMode, showPageQr
+    downloadUrl, saveBlob, copyText, shareLink, withAmount, crc16, peso, extractAccount, cleanNumber, maskNumber, isPamasko, ownShareText, slugify, openSheet, showMode, showPageQr
   };
 })();

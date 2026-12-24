@@ -43,6 +43,12 @@
   .made .mark-glyph { width: 20px; height: 20px; padding: 3px; gap: 2px; border-radius: 6px; }
   .report { display: flex; justify-content: center; margin: 0 0 24px; }
   .report a { font-size: 13px; color: var(--ink-3); padding: 10px 12px; }
+  .req { background: var(--ink); color: var(--paper); border-radius: var(--r-lg); padding: 18px 20px; margin: 0 0 16px; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: center; }
+  .req-amt { font-family: var(--display); font-weight: 800; font-size: 40px; letter-spacing: -0.03em; line-height: 1; color: var(--sun, #FFC933); }
+  .req-txt b { display: block; font-size: 16px; }
+  .req-txt span { display: block; font-size: 14px; opacity: .75; margin-top: 2px; }
+  .req p { grid-column: 1 / -1; font-size: 14px; opacity: .8; margin-top: 8px; }
+  .qamt { display: inline-block; vertical-align: 1px; margin-left: 4px; background: #E3F6EE; color: #0B7A55; font-weight: 700; font-size: 12px; padding: 3px 8px; border-radius: 99px; }
   .nf-top { display: flex; justify-content: center; padding: 20px 0 0; }
 </style>
 </head>
@@ -102,6 +108,18 @@
   }
   // Owners viewing their own page get hidden ones from RLS; keep the public view honest.
   const qrs = (qrsAll || []).filter(q => q.is_public !== false);
+
+  // Amount request (?amount=350&for=Noche+Buena): redraw each QR Ph with the amount inside.
+  let request = pre && pre.request;
+  if (!request) { const a = (qs.get('amount') || '').replace(/,/g, ''); if (/^\d{1,7}(\.\d{1,2})?$/.test(a) && +a > 0) request = { amount: +a, note: (qs.get('for') || '').trim().slice(0, 60) }; }
+  let amountQrs = 0;
+  if (request) {
+    const label = P.peso(request.amount);
+    for (const q of qrs) {
+      const p2 = q.payload && P.withAmount(q.payload, request.amount);
+      if (p2) { q.imgSrc = P.qrCanvas(p2, 720).toDataURL('image/png'); q.amountLabel = label; amountQrs++; }
+    }
+  }
   const name = profile.display_name || '@' + profile.username;
   document.title = `${name} — PadalaPH`;
   document.querySelector('meta[property="og:title"]').content = `${name} — PadalaPH`;
@@ -113,8 +131,8 @@
   const cards = qrs.map((q, i) => `
     <button class="qcard" style="--pc:${prov(q.provider).color}" data-i="${i}" aria-label="Show ${esc(q.label)} QR full screen">
       <div class="band"></div>
-      <div class="qimg"><img loading="lazy" crossorigin="anonymous" src="${esc(P.cardUrl(q))}" alt=""></div>
-      <div class="qmeta"><div class="qlabel">${esc(q.label)}</div><div class="qsub">${esc(q.account_name || prov(q.provider).name)}</div></div>
+      <div class="qimg"><img loading="lazy" crossorigin="anonymous" src="${esc(q.imgSrc || P.cardUrl(q))}" alt=""></div>
+      <div class="qmeta"><div class="qlabel">${esc(q.label)}${q.amountLabel ? ` <span class="qamt">${esc(q.amountLabel)}</span>` : ''}</div><div class="qsub">${esc(q.account_name || prov(q.provider).name)}</div></div>
     </button>`).join('');
 
   root.innerHTML = `
@@ -128,13 +146,19 @@
         <button class="btn quiet sm" id="pageQrBtn">${ICONS.qr} Page QR</button>
       </div>
     </header>
+    ${request ? `<section class="req" aria-label="Payment request">
+      <div class="req-amt">${esc(P.peso(request.amount))}</div>
+      <div class="req-txt"><b>${esc(name.split(' ')[0])} is asking for ${esc(P.peso(request.amount))}</b>${request.note ? `<span>${esc(request.note)}</span>` : ''}</div>
+      <p>${amountQrs ? (amountQrs === qrs.length ? 'The amount is already in each QR below.' : 'The amount is already in the QRs marked with it.') + ' Scan one, or save it and use Upload QR in your app.' : 'Send it using any of these.'}</p>
+    </section>` : ''}
     ${qrs.length ? `<div class="grid${qrs.length === 1 ? ' one' : ''}">${cards}</div>
       <p class="tip">Tap a QR to make it big. Paying from this phone? ${qrs.some(q => q.account_number) ? 'Open a QR and tap Copy number, or save it' : 'Save it'} and use Upload QR in your GCash, Maya or bank app.</p>` : ''}
     ${links && links.length ? `<h2 class="sec">Links</h2><div class="links">${links.map(l => `<a class="lbtn" href="${esc(safeHref(l.url))}" target="_blank" rel="noopener nofollow ugc">${esc(l.title)}</a>`).join('')}</div>` : ''}
     ${!qrs.length && !(links && links.length) ? `<p class="empty">Nothing here yet.</p>` : ''}
     ${made}${reportLink(profile.username)}`;
 
-  T.track('profile_viewed', { username: profile.username, qr_count: qrs.length, link_count: (links || []).length });
+  T.track('profile_viewed', { username: profile.username, qr_count: qrs.length, link_count: (links || []).length, amount_request: !!request });
+  if (request) T.track('amount_request_viewed', { username: profile.username, amount: request.amount, amount_qrs: amountQrs, has_note: !!request.note });
 
   // Visit stats the owner sees in their wallet. Owners looking at their own page don't count.
   const { data: sess } = await sb.auth.getSession();

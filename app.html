@@ -53,6 +53,11 @@
   .qcard-wrap .edit svg { width: 17px; height: 17px; }
   .qcard .qmeta { padding-right: 48px; }
 
+  .reqrow { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 16px; margin: -6px 0 12px; cursor: pointer; color: var(--ink); font: inherit; }
+  .reqrow:hover { border-color: var(--ink); }
+  .reqrow .peso { width: 40px; height: 40px; border-radius: 12px; background: var(--sun); color: #15172A; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 22px; flex-shrink: 0; }
+  .reqrow b { display: block; font-size: 15px; }
+  .reqrow small { display: block; font-size: 13px; color: var(--ink-3); margin-top: 1px; }
   .feat { position: relative; background: var(--paper); border: 1.5px solid var(--cobalt, #2B44FF); border-radius: var(--r-lg); padding: 16px 18px; margin: 12px 0; }
   .feat strong { display: block; font-family: var(--display); font-size: 18px; letter-spacing: -0.3px; padding-right: 36px; }
   .feat p { font-size: 14px; color: var(--ink-2); margin: 4px 0 12px; max-width: 34em; }
@@ -362,6 +367,7 @@
     const a = e.target.closest('[data-act]'); if (!a || !profile) return;
     const url = P.pageUrl(profile.username);
     if (a.dataset.act === 'copy') { T.track('page_link_copied', { from: 'app' }); P.copyText(url); }
+    if (a.dataset.act === 'request') { T.track('amount_request_opened'); requestAmount(); }
     if (a.dataset.act === 'share') { T.track('page_shared', { from: a.dataset.from || 'app', pamasko: !!(P.isPamasko && P.isPamasko()) }); P.shareLink(url, profile.display_name || profile.username, P.ownShareText ? P.ownShareText() : undefined); }
     if (a.dataset.act === 'pageqr') { T.track('page_qr_opened', { from: 'app' }); P.showPageQr(profile.username, profile.display_name); }
   });
@@ -427,6 +433,33 @@
     };
   }
 
+  // ---- Ask for an amount: a link whose QRs already carry it.
+  function requestRow() {
+    if (!qrs.some(q => q.is_public !== false && q.payload && /^000201/.test(q.payload))) return '';
+    return `<button class="reqrow" data-act="request"><span class="peso" aria-hidden="true">\u20B1</span><span><b>Ask for an amount</b><small>For ambagan, bills or gifts. The amount goes inside your QRs.</small></span></button>`;
+  }
+  function requestAmount() {
+    const pub = qrs.filter(q => q.is_public !== false);
+    const ok = pub.filter(q => q.payload && P.withAmount(q.payload, 1)).map(q => q.label);
+    const s = P.openSheet('Ask for an amount', `
+      <div class="notice" id="raMsg" hidden></div>
+      <div class="field"><label for="raAmt">Amount</label><div class="pw-wrap"><input id="raAmt" inputmode="decimal" autocomplete="off" placeholder="350" style="padding-left:34px;font-size:22px;font-weight:700"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;font-size:20px;color:var(--ink-3)">\u20B1</span></div></div>
+      <div class="field"><label for="raFor">What it's for</label><input id="raFor" maxlength="60" placeholder="Optional, like Noche Buena or Kris Kringle"></div>
+      <p class="hint" style="margin:-4px 0 16px">${ok.length ? `The amount goes inside: ${esc(ok.join(', '))}.${ok.length < pub.length ? ' Other QRs still show, without the amount.' : ''}` : 'Your QRs can\u2019t hold an amount, so the page shows it and payers type it.'}</p>
+      <div style="display:flex;gap:10px"><button class="btn block" id="raShare">${ICONS.share} Share link</button><button class="btn quiet" id="raCopy">${ICONS.link} Copy</button></div>`);
+    const $ = (id) => s.el.querySelector('#' + id);
+    const build = () => {
+      const raw = $('raAmt').value.replace(/[,\s\u20B1]/g, '');
+      if (!/^\d{1,7}(\.\d{1,2})?$/.test(raw) || !(+raw > 0)) { note($('raMsg'), 'Enter an amount, like 350 or 99.50.'); $('raAmt').focus(); return null; }
+      note($('raMsg'), '');
+      const forTxt = $('raFor').value.trim();
+      const url = `${P.pageUrl(profile.username)}?amount=${+raw}${forTxt ? '&for=' + encodeURIComponent(forTxt) : ''}`;
+      return { url, text: `Please send ${P.peso(+raw)}${forTxt ? ' for ' + forTxt : ''}:`, amount: +raw, hasFor: !!forTxt };
+    };
+    $('raShare').onclick = () => { const r = build(); if (!r) return; T.track('amount_request_shared', { amount: r.amount, has_note: r.hasFor, qrs_with_amount: ok.length }); P.shareLink(r.url, profile.display_name || profile.username, r.text); };
+    $('raCopy').onclick = () => { const r = build(); if (!r) return; T.track('amount_request_copied', { amount: r.amount, has_note: r.hasFor }); P.copyText(r.url); };
+  }
+
   function pamaskoCard() {
     if (!P.isPamasko || !P.isPamasko() || !qrs.length) return '';
     try { if (localStorage.getItem('padalaph.pamasko26')) return ''; } catch { }
@@ -484,6 +517,7 @@
       ${offline ? '<p class="offline">Offline. Showing your saved QRs.</p>' : ''}
       ${pagebar()}
       ${installBanner()}
+      ${requestRow()}
       ${numbersCard() || pamaskoCard()}
       ${statsStrip()}
       <div class="title-row"><h1>My QRs</h1>${qrs.length ? `<button class="btn" data-add>${ICONS.plus} Add QRs</button>` : ''}</div>
